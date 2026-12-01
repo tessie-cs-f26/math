@@ -120,6 +120,8 @@ main.wide{max-width:76rem}
 .rv-ch li{border:2px solid var(--line);border-radius:10px;padding:.35rem .6rem;overflow-wrap:anywhere}
 .rv-ch li.rv-ok{border-color:var(--good);color:var(--good);font-weight:700}
 .rv-ans{margin:.25rem 0 0}
+.rv-na-intro{max-width:46rem;color:var(--muted)}.rv-na-note{max-width:46rem;border-left:5px solid var(--t2);padding:.4rem .9rem;background:var(--surface);border-radius:0 10px 10px 0}
+
 @media print{body{background:#fff}.brand,.report-actions{display:none}.rv-rules{display:block}.rv-card{border-color:#bbb}main.wide{max-width:none}}
 @media (prefers-reduced-motion:reduce){.progress .hex{transition:none}}
 </style>
@@ -899,6 +901,7 @@ function copyResults(){const d=S.date.toISOString().slice(0,10),rec=recommend();
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fallback);else fallback()}
 
 /* ============ Teacher review mode (open the page with #review) ============ */
+const NOT_ASSESSED={"notes": ["There is no Chapter 5 grid in the folder. That chapter likely covers multiplying and dividing decimals (5.NBT.B.7), which is not tested."], "items": [{"code": "5.G.A.2", "skill": "Represent real world and mathematical problems by graphing points in the first quadrant of the coordinate plane, and interpret coordinate values of points in the context of the situation.", "ch": "7"}, {"code": "5.MD.C.3", "skill": "A cube with side length 1 unit, called a “unit cube,” is said to have “one cubic unit” of volume, and can be used to measure volume.", "ch": "6"}, {"code": "5.NBT.A.1", "skill": "Recognize that in a multi-digit number, a digit in one place represents 10 times as much as it represents in the place to its right and 1/10 of what it represents in the place to its left.", "ch": "1"}, {"code": "5.NBT.A.2", "skill": "Explain patterns in the number of zeros of the product when multiplying a number by powers of 10, and explain patterns in the placement of the decimal point when a decimal is multiplied or divided by a power of 10. Use whole-number exponents to denote powers of 10.", "ch": "1"}, {"code": "5.OA.A.2", "skill": "Write simple expressions that record calculations with numbers, and interpret numerical expressions without evaluating them.", "ch": "1"}, {"code": "4.OA.A.3", "skill": "Solve multistep word problems posed with whole numbers and having whole-number answers using the four operations, including problems in which remainders must be interpreted. Represent these problems using equations with a letter standing for the unknown quantity.", "ch": "1"}]};
 function renderReview(){
   const lv=typeof LEVEL!=='undefined'?LEVEL:2,nx=typeof NEXT!=='undefined'?NEXT:3,pv=typeof PREV!=='undefined'?PREV:1;
   const up=RULES.levelUp||RULES.level3;
@@ -907,7 +910,7 @@ function renderReview(){
       :`<p class="rv-ans">Answer: <strong>${it.pre?esc(it.pre):''}${nw(esc(/^\d{4,}$/.test(it.answer)?Number(it.answer).toLocaleString('en-US'):it.answer))}${it.unit?' '+esc(it.unit):''}</strong></p>`;
     return `<article class="rv-card"><p class="rv-tag">${label}<span class="std"> · ${esc(it.std)}</span></p><p class="rv-q">${nw(it.q)}</p>${it.fig?`<div class="fig-wrap">${it.fig}</div>`:''}${ans}</article>`};
   let h=`${brand()}<div class="rv-head"><h1 class="rv-title">${ASSESSMENT_NAME} question review</h1>
-    <p class="lede">Every question type on this check, with the correct answer marked. The numbers are generated fresh for each student, so use “Show new numbers” to see more examples.</p>
+    <p class="lede">Every question type on this check, with the correct answer marked. The numbers are generated fresh for each student, so use “Show new numbers” to see more examples. Standards on the grids that this check doesn’t test are listed at the end.</p>
     <div class="report-actions"><button class="primary" id="rv-new" type="button">Show new numbers</button><button class="ghost" id="rv-print" type="button">Print</button></div>
     <details class="teacher-note rv-rules"><summary>How scoring and placement work</summary>
       <p>Each strand has 3 core questions. 3 of 3 correct is Proficient, and the student then gets one Level ${nx} stretch question. 2 of 3 is Developing. 0 or 1 is Beginning, and the student then gets one Level ${pv} follow-up if the strand has one.</p>
@@ -923,6 +926,13 @@ function renderReview(){
     h+=card(`Stretch, Level ${nx} (only after 3 of 3)`,st.stretch());
     if(st.floor)h+=card(`Follow-up, Level ${pv} (only after 0 or 1)`,st.floor());
     h+=`</div></section>`});
+
+  const na=typeof NOT_ASSESSED!=='undefined'?NOT_ASSESSED:{notes:[],items:[]};
+  h+=`<section class="rv-strand rv-na"><h2>On the grids but not assessed here</h2>
+    <p class="rv-na-intro">These standards appear on the ${ASSESSMENT_NAME} assessment grids, but no core question on this check tests them. Most ask students to draw, build, explain or talk, which a tap-or-type test can’t score; a few didn’t fit in three questions per strand.</p>
+    ${na.notes.map(n=>`<p class="rv-na-note">${esc(n)}</p>`).join('')}
+    ${na.items.length?`<div class="tablewrap"><table><thead><tr><th>Standard</th><th>Skill as written on the grid</th><th>Chapters</th></tr></thead><tbody>${na.items.map(i=>`<tr><td style="white-space:nowrap"><strong>${esc(i.code)}</strong></td><td>${esc(i.skill)}</td><td>${esc(i.ch)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Every standard on the grids is tested.</p>'}
+  </section>`;
   app.classList.add('wide');app.innerHTML=h;
   document.getElementById('rv-new').onclick=()=>{const y=window.scrollY;renderReview();window.scrollTo(0,y)};
   document.getElementById('rv-print').onclick=()=>window.print();
