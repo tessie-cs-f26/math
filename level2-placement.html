@@ -119,6 +119,11 @@ main.wide{max-width:76rem}
 .rv-ch li{border:2px solid var(--line);border-radius:10px;padding:.35rem .6rem;overflow-wrap:anywhere}
 .rv-ch li.rv-ok{border-color:var(--good);color:var(--good);font-weight:700}
 .rv-ans{margin:.25rem 0 0}
+.mpart{margin:0 0 1rem}.mlabel{display:flex;gap:.6rem;align-items:baseline;font-weight:400;font-size:1.15rem;margin-bottom:.4rem}
+.mnum{flex:none;display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--ink);color:var(--paper);font-weight:700;font-size:.95rem}
+.mrow{justify-content:flex-start;margin:0 0 0 2.3rem}.mrow input.num{font-size:1.7rem;width:8ch}
+.rv-parts{margin:.25rem 0 0;padding-left:1.3rem}.rv-parts li{margin-bottom:.3rem}
+
 .rv-na-intro{max-width:46rem;color:var(--muted)}.rv-na-note{max-width:46rem;border-left:5px solid var(--t2);padding:.4rem .9rem;background:var(--surface);border-radius:0 10px 10px 0}
 
 @media print{body{background:#fff}.brand,.report-actions{display:none}.rv-rules{display:block}.rv-card{border-color:#bbb}main.wide{max-width:none}}
@@ -140,9 +145,9 @@ const STORE_KEY = 'tessie-placement-results';
 /* ============ Placement rules (tune these) ============ */
 const RULES = {
   // Strand rating from the 3 core items: 3 = PRO, 2 = DEV, 0-1 = BEG
-  advance:   { minPro: 8, minStretch: 6 },  // try the Level 3 placement next
-  level3:    { maxBeg: 0, minPro: 6 },      // place in Level 3
-  borderline:{ maxBeg: 1, minPro: 4 },      // teacher judgment
+  advance:   { minPro: 9, minStretch: 7 },  // try the Level 3 placement next
+  level3:    { maxBeg: 0, minPro: 7 },      // place in Level 3
+  borderline:{ maxBeg: 1, minPro: 5 },      // teacher judgment
   dropBack:  { minFloorMiss: 3 }         // place in Level 1
 };
 
@@ -342,6 +347,58 @@ const STRANDS=[
 ];
 
 
+/* ============ Multi-step problems (from the Readiness/Challenge "show your work" items) ============ */
+const MS=(()=>{
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const N=['Maya','Leo','Ava','Sam','Priya','Kenji','Rosa','Omar','Nia','Theo'];
+const two=()=>{const s=shuf(N);return [s[0],s[1]]};
+const c=n=>n.toLocaleString('en-US');
+const multi=(std,q,parts)=>({kind:'multi',std,q,say:q+' '+parts.map((p,i)=>'Part '+(i+1)+'. '+p.label).join(' '),parts:parts.map(p=>({...p,answer:String(p.answer)})),answer:parts.map(p=>p.label+' '+(p.pre||'')+p.answer+(p.unit?' '+p.unit:'')).join('; ')});
+const mcK=(std,q,ans,lo=0)=>{const ch=[ans];for(const d of shuf([1,-1,2,-2,3])){const v=ans+d;if(v>=lo&&!ch.includes(v))ch.push(v);if(ch.length===4)break}return {kind:'mc',std,q,answer:String(ans),choices:shuf(ch).map(String)}};
+const L={
+K:[
+ ()=>{const [n]=two(),a=R(2,4),b=R(1,3),d=R(1,a+b-1),t=pick(['balloons','apples','stickers']);return mcK('K.OA.A.2',`${n} has ${a} ${t}. ${n} gets ${b} more. Then ${n} gives ${d} away. How many ${t} does ${n} have now?`,a+b-d)},
+ ()=>{const [a,b]=two(),x=R(2,4),m=R(1,2);return mcK('K.OA.A.2',`${a} has ${x} shells. ${b} has ${m} more shell${m>1?'s':''} than ${a}. How many shells do they have together?`,2*x+m,1)},
+ ()=>{const x=R(1,4),y=R(1,4),z=R(1,x+y-1);return mcK('K.OA.A.3',`What number makes this true? ★ + ${z} = ${x} + ${y}`,x+y-z,0)}
+],
+1:[
+ ()=>{const [n]=two(),t=R(14,19),r=R(5,t-6),g=t-r,d=R(1,g-2);return multi('1.OA.A.1',`${n} has ${t} marbles. ${r} of them are red. The rest are green. ${n} gives away ${d} green marbles.`,[{label:'How many green marbles did '+n+' have at first?',answer:g},{label:'How many green marbles are left?',answer:g-d}])},
+ ()=>{const [a,b]=two(),x=R(12,25),f=R(3,8);return multi('1.OA.A.1',`${a} solves ${x} math problems. ${a} solves ${f} fewer problems than ${b}.`,[{label:`How many problems does ${b} solve?`,answer:x+f},{label:'How many problems do they solve in all?',answer:2*x+f}])},
+ ()=>{const [n]=two(),n7=R(5,8),x=R(1,n7-1),T=20*x+10*(n7-x);return multi('1.OA.A.2',`${n} has ${T}¢. ${n} spends it all on ${n7} things: some pencils and some erasers. A pencil costs 20¢. An eraser costs 10¢.`,[{label:'How many pencils?',answer:x},{label:'How many erasers?',answer:n7-x}])}
+],
+2:[
+ ()=>{const t=R(70,99),f=R(21,Math.floor(t/2)-4),s=t-f;return multi('2.OA.A.1',`There are ${t} students at a book fair. ${f} of them are first graders. The rest are second graders.`,[{label:'How many second graders are there?',answer:s},{label:'How many more second graders than first graders are there?',answer:s-f}])},
+ ()=>{const n=R(6,9),k=R(3,5),cap=pick([15,20,25]);const tot=n*k;if(tot<=cap)return L[2][1]();return multi('2.OA.A.1',`There are ${n} sacks of rice. Each sack weighs ${k} kilograms. A trolley can carry ${cap} kilograms at a time.`,[{label:'How much do all the sacks weigh?',answer:tot,unit:'kg'},{label:'How many trips does the trolley need to move all the sacks?',answer:Math.ceil(tot/cap)}])},
+ ()=>{const [n]=two(),have=pick([100,150,200]),p1=5*R(5,12),p2=5*R(4,10);if(p1+p2>=have)return L[2][2]();return multi('2.MD.C.8',`${n} has ${have}¢. ${n} buys a pencil for ${p1}¢ and an eraser for ${p2}¢.`,[{label:'How much does '+n+' spend?',answer:p1+p2,unit:'¢'},{label:'How much money is left?',answer:have-p1-p2,unit:'¢'}])}
+],
+3:[
+ ()=>{const [n]=two(),[a,b]=pick([[12,8],[10,4],[6,4],[12,9],[10,6]]),L0=a*b/(a%b===0?b:1),need=pick([2,3,4])*(a*b/gcdM(a,b));const pa=R(4,7),pb=R(3,pa-1);const ca=need/a*pa,cb=need/b*pb;if(ca===cb)return L[3][0]();
+   return multi('3.OA.D.8',`${n} needs ${need} balloons for a party. Balloons come in bags of ${a} for $${pa}, or bags of ${b} for $${pb}.`,[{label:`How much would ${need} balloons cost in bags of ${a}?`,answer:ca,pre:'$'},{label:`How much would they cost in bags of ${b}?`,answer:cb,pre:'$'},{label:'How much does the cheaper way save?',answer:Math.abs(ca-cb),pre:'$'}])},
+ ()=>{const k=R(6,9),coin=R(5,12),box=R(20,60),rm=R(2,3),more=R(9,12);return multi('3.OA.D.8',`A box with ${k} coins that are all the same has a mass of ${box+k*coin} grams. When ${rm} coins are taken out, the mass is ${box+(k-rm)*coin} grams.`,[{label:'What is the mass of one coin?',answer:coin,unit:'g'},{label:'What is the mass of the empty box?',answer:box,unit:'g'},{label:`What is the mass of the box with ${more} coins?`,answer:box+more*coin,unit:'g'}])},
+ ()=>{const w=R(4,9)*100+R(1,9)*10,d=R(2,5)*100+R(1,9)*10;return multi('3.OA.D.8',`A computer costs $${c(w+d)}. It costs $${d} more than a washing machine.`,[{label:'How much does the washing machine cost?',answer:w,pre:'$'},{label:'How much do the computer and the washing machine cost in all?',answer:2*w+d,pre:'$'}])}
+],
+4:[
+ ()=>{const g=pick([25,50,75,100,125,150]),i=R(2,4),j=i+R(4,8),n=R(20,60);return multi('4.OA.A.3',`Street lights stand along a road with the same distance between each pair of lights. The distance from the ${ord(i)} light to the ${ord(j)} light is ${c(g*(j-i))} feet. There are ${n} lights in all, with one at each end of the road.`,[{label:'How far apart are two lights next to each other?',answer:g,unit:'ft'},{label:'How long is the road?',answer:g*(n-1),unit:'ft'}])},
+ ()=>{const p=R(1,4),q=R(p+2,9),a=R(5,9),b=R(3,6);return multi('4.OA.A.3',`A pencil and a pen cost $${p+q} together. ${a} pencils and ${b} pens cost $${a*p+b*q}.`,[{label:'How much does one pencil cost?',answer:p,pre:'$'},{label:'How much does one pen cost?',answer:q,pre:'$'}])},
+ ()=>{const t=pick([4,5,6,8]),each=R(150,600),rem=t*each,used=R(2,9)*1000+R(1,9)*100+R(1,9)*5,tot=rem+used,r=R(2,7)*1000+R(1,9)*10,g2=tot-r;if(g2<1000)return L[4][2]();return multi('4.NBT.B.4',`Some painters mixed ${c(r)} liters of red paint with ${c(g2)} liters of green paint. They used ${c(used)} liters. The rest was shared equally among ${t} teams.`,[{label:'How much paint was mixed in all?',answer:tot,unit:'L'},{label:'How much paint was left?',answer:rem,unit:'L'},{label:'How much paint did each team get?',answer:each,unit:'L'}])}
+],
+5:[
+ ()=>{const [p,q]=pick([[4,7],[3,5],[5,8],[2,3],[3,7],[5,9]]),[r,s]=pick([[5,6],[2,3],[3,4],[1,2],[3,5]]),m=s*R(1,3),tot=q*m;const boys=tot-p*m;if(boys%s)return L[5][0]();return multi('5.NF.B.6',`There are ${tot} students in a class. ${p}/${q} of the students are girls. ${r}/${s} of the boys have a pet.`,[{label:'How many boys are in the class?',answer:boys},{label:'How many boys have a pet?',answer:boys/s*r}])},
+ ()=>{const [n]=two(),k=pick([10,10,20]),ex=R(2,6),lem=5*R(8,20),app=5*R(10,24);const sumA=k*(app+lem)/100,tot=(k*app+(k+ex)*lem)/100;return multi('5.NBT.B.7',`${n} bought ${k} apples and ${k+ex} lemons for $${tot.toFixed(2)}. One apple and one lemon cost $${((app+lem)/100).toFixed(2)} together.`,[{label:`How much do ${k} apples and ${k} lemons cost?`,answer:sumA.toFixed(2),pre:'$',dec:true},{label:'How much does one lemon cost?',answer:(lem/100).toFixed(2),pre:'$',dec:true}])},
+ ()=>{const [n]=two(),pay=pick([2000,2400,3000,3600,4000]),[h,t]=pick([[45,30],[40,25],[50,20],[35,25],[40,35]]);return multi('6.RP.A.3.c',`${n} earns $${c(pay)} each month and spends ${h}% of it on rent and ${t}% on transport. ${n} saves the rest.`,[{label:'How much does '+n+' spend on rent?',answer:pay*h/100,pre:'$'},{label:'How much does '+n+' save each month?',answer:pay*(100-h-t)/100,pre:'$'}])}
+],
+6:[
+ ()=>{let s;for(;;){s=8*R(5,12);const a=s-s/8+4;if(a%5)continue;const b=a-a/5+4;if(b%4)continue;const e=b-b/4+4;return multi('Level 6: working backward',`A bus leaves with some passengers. At the first stop, 1/8 of the passengers get off and 4 get on. At the second stop, 1/5 of the passengers get off and 4 get on. At the last stop, 1/4 of the passengers get off and 4 get on. Now there are ${e} passengers.`,[{label:'How many passengers were on the bus before the last stop?',answer:b},{label:'How many passengers were on the bus at the start?',answer:s}])}}
+]};
+function gcdM(a,b){return b?gcdM(b,a%b):a}
+function ord(n){return n+(['th','st','nd','rd'][n%10>3||[11,12,13].includes(n%100)?0:n%10]||'th')}
+return L})();
+function msStrand(level){const order=['K',1,2,3,4,5,6],i=order.indexOf(level),nx=order[i+1],pv=order[i-1];
+  const st={id:'MS',name:'Multi-step problems',stds:'Show-your-work problems from the Readiness and Challenge assessments',ch:'All chapters',core:MS[level].slice(),stretch:()=>pick(MS[nx])()};
+  if(pv!==undefined&&MS[pv])st.floor=()=>pick(MS[pv])();return st}
+STRANDS.push(msStrand(2));
+
 /* ============ Saving results ============ */
 function loadSaved(){try{return JSON.parse(localStorage.getItem(STORE_KEY))||[]}catch(e){return []}}
 function writeSaved(list){try{localStorage.setItem(STORE_KEY,JSON.stringify(list.slice(-200)))}catch(e){}}
@@ -385,7 +442,7 @@ function renderStart(){
   <label class="check"${canSpeak?'':' hidden'}><input type="checkbox" id="auto"> Read each question out loud</label>
   <button class="primary" id="go" disabled>Start</button>
   <details class="teacher-note"><summary>For teachers</summary>
-    <p>Prototype Level 2 placement check, aligned to the Level 2 assessment grids (Ch. 1 to 11). Eight strands, three core items each. A strand with 3 of 3 correct gets one Level 3 stretch item; a strand with 0 or 1 correct gets one Level 1 follow-up. Students see no right or wrong feedback.</p>
+    <p>Prototype Level 2 placement check, aligned to the Level 2 assessment grids (Ch. 1 to 11). Nine strands, three core items each, including a multi-step problems strand answered in parts. A strand with 3 of 3 correct gets one Level 3 stretch item; a strand with 0 or 1 correct gets one Level 1 follow-up. Students see no right or wrong feedback.</p>
     <p>Numbers are generated fresh every time, so each student (and each retake) gets a different form. The report appears at the end behind a “Teacher report” button.</p>
   </details>`;
   const nm=document.getElementById('nm'),go=document.getElementById('go');
@@ -414,6 +471,12 @@ function renderItem(){const it=S.cur;let given=null;
       if(it.sym)b.setAttribute('aria-label',{'<':'less than','=':'equal to','>':'greater than'}[c]);
       b.onclick=()=>{wrap.querySelectorAll('.choice').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');given=c;next.disabled=false};wrap.appendChild(b)});
     ans.appendChild(wrap);document.getElementById('q').focus();
+  }else if(it.kind==='multi'){given=it.parts.map(()=>'');
+    ans.innerHTML=it.parts.map((p,i)=>`<div class="mpart"><label class="mlabel" for="mp${i}"><span class="mnum">${i+1}</span><span>${nw(esc(p.label))}</span></label><div class="numrow mrow">${p.pre?`<span class="unit">${p.pre}</span>`:''}<input class="num mnumin" id="mp${i}" inputmode="${p.dec?'decimal':'numeric'}" autocomplete="off">${p.unit?`<span class="unit">${esc(p.unit)}</span>`:''}</div></div>`).join('');
+    const ins=[...ans.querySelectorAll('input')];
+    ins.forEach((inp,i)=>{const p=it.parts[i];inp.addEventListener('input',()=>{inp.value=p.dec?inp.value.replace(/[^\d.]/g,'').slice(0,9):inp.value.replace(/[^\d]/g,'').slice(0,7);given[i]=inp.value;next.disabled=!given.some(v=>v)});
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'){if(i<ins.length-1)ins[i+1].focus();else if(!next.disabled)next.click()}})});
+    document.getElementById('q').focus();
   }else{ans.innerHTML=`<div class="numrow"><input class="num" id="num" inputmode="numeric" autocomplete="off" aria-label="Your answer">${it.unit?`<span class="unit">${it.unit}</span>`:''}</div>`;
     const inp=document.getElementById('num');inp.addEventListener('input',()=>{inp.value=inp.value.replace(/[^\d]/g,'').slice(0,4);given=inp.value;next.disabled=!inp.value});
     inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&inp.value)next.click()});inp.focus()}
@@ -424,7 +487,10 @@ function renderItem(){const it=S.cur;let given=null;
 }
 
 function record(given){if(canSpeak)speechSynthesis.cancel();const it=S.cur,st=STRANDS[S.si];
-  const ok=given!==null&&String(given).trim()===it.answer;
+  const match=(g,a,dec)=>g!==null&&g!==undefined&&String(g).trim()!==''&&(dec?Math.abs(parseFloat(g)-parseFloat(a))<1e-6:String(g).trim()===String(a));
+  let ok;if(it.kind==='multi'){const each=it.parts.map((p,i)=>given!==null&&match(given[i],p.answer,p.dec));ok=each.every(x=>x);
+    if(given!==null)given=it.parts.map((p,i)=>`Part ${i+1}: ${given[i]?(p.pre||'')+given[i]:'blank'} ${each[i]?'✓':'✗'}`).join('; ');}
+  else ok=match(given,it.answer,it.dec);
   S.log.push({strand:st.id,strandName:st.name,type:it.type,std:it.std,q:(it.say||plain(it.q))+(it.fig&&it.fig.startsWith('<div class="eq">')&&!it.say?' '+plain(it.fig):''),answer:it.answer,given:given===null?'(not sure)':given,ok});
   advance()}
 
@@ -484,11 +550,14 @@ function copyResults(){const d=S.date.toISOString().slice(0,10),rec=recommend();
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fallback);else fallback()}
 
 /* ============ Teacher review mode (open the page with #review) ============ */
-const NOT_ASSESSED={"notes": ["There is no Chapter 6 grid in the folder, so nothing from that chapter is tested.", "The Chapter 2 grid uses Grade 1 codes (1.OA) for Level 2 skills. They are listed below as written on the grid. Its word-problem skill (1.OA.A.1) is covered by the Word problems strand."], "items": [{"code": "2.MD.5", "skill": "Use addition and subtraction within 100 to solve word problems involving lengths that are given in the same units.", "ch": "5"}, {"code": "2.NBT.B.6", "skill": "Add up to four two-digit numbers using strategies based on place value and properties of operations.", "ch": "3"}, {"code": "2.NBT.B.9", "skill": "Explain why answers to multiplication or division problems make sense or don´t make sense.", "ch": "3, 8, 9"}, {"code": "1.OA.B.3", "skill": "Apply properties of operations as strategies to add and subtract.", "ch": "2"}, {"code": "1.OA.B.4", "skill": "Understand subtraction as an unknown -addend problem.  (ie. To solve 10-8, think about what number plus 8 equals 10).", "ch": "2"}, {"code": "1.OA.C.6", "skill": "Fluently add and subtract within 20.", "ch": "2"}, {"code": "1.OA.D.8", "skill": "Determine the unknown number in an addition or subtraction equation.", "ch": "2"}]};
+const NOT_ASSESSED={"notes": ["Multi-step problems that need a written explanation, such as “Explain Caleb’s mistake” or “Is Justin correct? Explain,” can’t be scored automatically, so the multi-step strand asks for each step’s answer instead.", "There is no Chapter 6 grid in the folder, so nothing from that chapter is tested.", "The Chapter 2 grid uses Grade 1 codes (1.OA) for Level 2 skills. They are listed below as written on the grid. Its word-problem skill (1.OA.A.1) is covered by the Word problems strand."], "items": [{"code": "2.MD.5", "skill": "Use addition and subtraction within 100 to solve word problems involving lengths that are given in the same units.", "ch": "5"}, {"code": "2.NBT.B.6", "skill": "Add up to four two-digit numbers using strategies based on place value and properties of operations.", "ch": "3"}, {"code": "2.NBT.B.9", "skill": "Explain why answers to multiplication or division problems make sense or don´t make sense.", "ch": "3, 8, 9"}, {"code": "1.OA.B.3", "skill": "Apply properties of operations as strategies to add and subtract.", "ch": "2"}, {"code": "1.OA.B.4", "skill": "Understand subtraction as an unknown -addend problem.  (ie. To solve 10-8, think about what number plus 8 equals 10).", "ch": "2"}, {"code": "1.OA.C.6", "skill": "Fluently add and subtract within 20.", "ch": "2"}, {"code": "1.OA.D.8", "skill": "Determine the unknown number in an addition or subtraction equation.", "ch": "2"}]};
 function renderReview(){
   const lv=typeof LEVEL!=='undefined'?LEVEL:2,nx=typeof NEXT!=='undefined'?NEXT:3,pv=typeof PREV!=='undefined'?PREV:1;
   const up=RULES.levelUp||RULES.level3;
-  const card=(label,it)=>{const ans=it.kind==='mc'
+  const fmtA=a=>/^\d{4,}$/.test(a)?Number(a).toLocaleString('en-US'):a;
+  const card=(label,it)=>{const ans=it.kind==='multi'
+      ?`<ol class="rv-parts">${it.parts.map(p=>`<li>${nw(esc(p.label))} <strong>${p.pre?esc(p.pre):''}${nw(esc(fmtA(p.answer)))}${p.unit?' '+esc(p.unit):''}</strong></li>`).join('')}</ol>`
+      :it.kind==='mc'
       ?`<ul class="rv-ch">${it.choices.map(c=>`<li class="${c===it.answer?'rv-ok':''}">${c===it.answer?'✓ ':''}${nw(esc(c))}</li>`).join('')}</ul>`
       :`<p class="rv-ans">Answer: <strong>${it.pre?esc(it.pre):''}${nw(esc(/^\d{4,}$/.test(it.answer)?Number(it.answer).toLocaleString('en-US'):it.answer))}${it.unit?' '+esc(it.unit):''}</strong></p>`;
     return `<article class="rv-card"><p class="rv-tag">${label}<span class="std"> · ${esc(it.std)}</span></p><p class="rv-q">${nw(it.q)}</p>${it.fig?`<div class="fig-wrap">${it.fig}</div>`:''}${ans}</article>`};
