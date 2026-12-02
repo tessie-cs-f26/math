@@ -167,6 +167,19 @@ footer p{margin:.25rem 0}
 .plus1{position:absolute; font-size:1.6rem; font-weight:700; line-height:1; color:var(--good, #1f8456); pointer-events:none; white-space:nowrap; animation:plusUp .9s ease-out forwards}
 @keyframes plusUp{0%{opacity:0; transform:translateY(.4rem) scale(.8)} 20%{opacity:1; transform:translateY(0) scale(1.15)} 100%{opacity:0; transform:translateY(-1.6rem) scale(1)}}
 @media (prefers-reduced-motion: reduce){ .plus1{animation:none} }
+.cb-start{margin:1rem auto 0; max-width:22rem}
+.cb-start h3{font-size:.95rem; font-weight:500; color:var(--muted); margin:0 0 .45rem; text-align:center}
+.cb-start ol{margin:0; padding:0 0 0 1.8rem; border:1.5px solid var(--line); border-radius:12px; background:var(--field); text-align:left}
+.cb-start li{padding:.3rem .6rem .3rem .2rem; border-top:1px solid var(--line); display:flex; gap:.5rem; align-items:baseline}
+.cb-start li:first-child{border-top:0}
+.cb-start .n{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cb-start .s{font-weight:700}
+.cb-start li.me{font-weight:700; color:var(--rod)}
+.cb-who{font-size:.85rem; color:var(--muted); text-align:center; margin:.2rem 0 .4rem}
+.cb-who b{color:var(--ink)}
+.plus1{position:absolute; font-size:1.6rem; font-weight:700; line-height:1; color:var(--good, #1f8456); pointer-events:none; white-space:nowrap; animation:plusUp .9s ease-out forwards}
+@keyframes plusUp{0%{opacity:0; transform:translateY(.4rem) scale(.8)} 20%{opacity:1; transform:translateY(0) scale(1.15)} 100%{opacity:0; transform:translateY(-1.6rem) scale(1)}}
+@media (prefers-reduced-motion: reduce){ .plus1{animation:none} }
 </style>
 </head>
 <body>
@@ -210,6 +223,7 @@ footer p{margin:.25rem 0}
     <section class="ready" id="readyView">
       <p>Press <span class="kbd">Space</span> or <span class="kbd">Enter</span> to start</p>
       <button type="button" class="primary" id="startBtn">Start</button>
+      <div class="cb-start" id="cbStart" hidden></div>
       <div class="lb" id="lbReady"></div>
     </section>
 
@@ -314,7 +328,29 @@ function plusOne(text, el){
     return l.length < 10 || lbCmp({s: s, a: a, t: Date.now()}, l[l.length - 1]) < 0;
   }
   function lbDate(t){ try { return new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"}); } catch(e){ return ""; } }
+  // ----- Class leaderboard (top 5) on the start screen -----
+  var startReq = 0;
+  function startBoard(){
+    var box = document.getElementById("cbStart");
+    if (!box) return;
+    var setting = mode + ":" + dur;
+    if (!SCORE_URL || /:0$/.test(setting)){ box.hidden = true; return; }
+    var my = ++startReq, race = /^time-/.test(setting), me = "";
+    try { me = (localStorage.getItem("trivia:name") || "").toLowerCase().replace(/\s+/g, " ").trim(); } catch(e){}
+    cbCall({action: "top", sheet: "math", game: GAME_ID, setting: setting}).then(function(d){
+      if (my !== startReq) return;
+      if (!d || !d.ok){ box.hidden = true; return; }
+      box.hidden = false;
+      if (!d.top.length){ box.innerHTML = "<h3>Class top 5</h3><p class=\"lb-note\">No class scores yet. Be the first!</p>"; return; }
+      box.innerHTML = "<h3>Class top 5</h3><ol>" + d.top.slice(0, 5).map(function(r){
+        var sc = race ? (r.right == null ? "" : r.right + "/" + QN + " ") + "in " + Math.floor(r.score / 60) + ":" + String(r.score % 60).padStart(2, "0") : r.score + " pts";
+        var mine = me && String(r.name).toLowerCase().replace(/\s+/g, " ").trim() === me;
+        return "<li" + (mine ? " class=\"me\"" : "") + "><span class=\"n\">" + lbEsc(r.name) + "</span><span class=\"s\">" + sc + "</span></li>";
+      }).join("") + "</ol>";
+    }).catch(function(){ box.hidden = true; });
+  }
   function renderLB(box, hi){
+    if (box === els.lbReady) startBoard();
     if (!dur){
       box.innerHTML = "<p class=\"lb-note\">Untimed: answer " + QN + " questions at your own pace. Best scores are kept for timed rounds.</p>";
       return;
@@ -369,7 +405,7 @@ function plusOne(text, el){
     if (!SCORE_URL || !dur){ box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
     var setting = mode + ":" + dur, round = {score: score(), right: correct, wrong: attempted - correct}, posted = false;
-    box.innerHTML = "<h3>Class top 10 · " + lbEsc(lbLabel()) + "</h3>" +
+    box.innerHTML = "<h3>Class top 5 · " + lbEsc(lbLabel()) + "</h3>" +
       (round.score > 0 ? "<div class=\"save-row\"><input id=\"cbName\" type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\" id=\"cbPost\">Post score</button></div>" +
         "<p class=\"cb-note\">Anyone with the game link can see names on this list.</p>" : "") +
       "<div class=\"cb-msg\" id=\"cbMsg\"></div><div class=\"cb-list\"><p class=\"lb-note\">Loading the class list…</p></div>";
@@ -377,7 +413,7 @@ function plusOne(text, el){
     // Teacher scores are hidden by default; a button below the list shows them.
     var cbData = null, cbMine = null, cbAll = false;
     function cbRender(){
-      show(cbData ? (cbAll && cbData.topAll ? cbData.topAll : cbData.top) : null, cbMine);
+      show(cbData ? (cbAll && cbData.topAll ? cbData.topAll : cbData.top).slice(0, 5) : null, cbMine); // show the top 5
       if (cbData && cbData.teachers > 0){
         var p = document.createElement("p"); p.className = "cb-toggle";
         p.innerHTML = "<button type=\"button\" class=\"cb-tbtn\">" + (cbAll ? "Hide teacher scores" : "Show teacher scores") + "</button>";
