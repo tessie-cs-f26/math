@@ -52,11 +52,15 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 .game h2{margin:0; font-size:1.25rem}
 .game p{margin:.2rem 0 0; color:var(--muted); font-size:.92rem}
 .arrow{margin-left:auto; color:var(--rod); font-size:1.4rem; flex:none}
-.champ{font-size:.85rem; margin:.4rem 0 0; color:var(--ink)}
-.champ ol{list-style:none; margin:.2rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.15rem .8rem}
-.champ li{white-space:nowrap}
-.champ .me{color:var(--rod); font-weight:700}
-.champ .k{color:var(--muted)}
+.champ{font-size:.85rem; margin:.3rem 0 0; color:var(--ink); opacity:.9}
+.tpbox{border:2px solid var(--line); border-radius:16px; padding:.8rem 1rem; margin:0 0 1.2rem; background:var(--field)}
+.tpbox h2{font-size:1.05rem; margin:0 0 .4rem}
+.tpbox ol{list-style:none; margin:0; padding:0}
+.tpbox li{display:flex; gap:.6rem; align-items:baseline; padding:.25rem 0; border-top:1px solid var(--line); font-size:1.05rem}
+.tpbox li:first-child{border-top:0}
+.tpbox .m{width:1.6rem; text-align:center; font-weight:700; opacity:.85} .tpbox .n{flex:1; font-weight:700} .tpbox .p{font-weight:700}
+.tpbox li.me .n{color:var(--rod)}
+.tpnote{font-size:.8rem; color:var(--muted); margin:.4rem 0 0}
 .namebox{border:1.5px solid var(--line, #e2ddcf); border-radius:14px; padding:.8rem 1rem; margin:0 0 1.2rem; background:var(--field, #fff)}
 .namebox label{display:block; font-weight:700; margin-bottom:.4rem}
 .namerow{display:flex; gap:.5rem}
@@ -69,6 +73,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 <main class="app">
   <h1>Math Practice Games</h1>
   <p class="sub">Pick a game. Answer 10 questions at your own pace, or play a timed round to beat your best score. In timed rounds, every right answer is +1 point and every miss is −1.</p>
+  <section class="tpbox" id="tpBox" hidden></section>
   <div class="namebox">
     <label for="who">Your name for the class leaderboards</label>
     <div class="namerow"><input id="who" type="text" maxlength="15" autocomplete="off" placeholder="First name + last initial"><button type="button" id="whoSave">Save</button></div>
@@ -125,27 +130,55 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 <script src="scores-config.js"></script>
 <script>
 (function(){
-  // ----- each game's class top 5 (default setting: Both or All, 1-minute round), from the class leaderboard -----
+  // ----- the champion of each speed game (1-minute round, default facts) and the speed points leaders -----
   var URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
   if (!URL) return;
-  var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
+  var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"],
+    "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
-  var me = "";
-  try { me = (localStorage.getItem("trivia:name") || "").toLowerCase().replace(/\s+/g, " ").trim(); } catch(e){}
-  var medals = ["🥇", "🥈", "🥉", "4.", "5."];
+  function norm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
+  var me = ""; try { me = norm(localStorage.getItem("trivia:name") || ""); } catch(e){}
+  // the champion: the best score; if several tie on score and accuracy, the one who got it most recently
+  function leaderOf(top){
+    var acc = function(x){ return x.wrong == null ? 0 : x.right / Math.max(1, x.right + x.wrong); }, best = top[0];
+    top.forEach(function(r){ if (r.score === top[0].score && acc(r) === acc(top[0]) && (r.t || 0) > (best.t || 0)) best = r; });
+    return best;
+  }
+  // speed points: 5 for 1st, 4 for 2nd, 3 for 3rd, 2 for 4th, 1 for 5th on each game's class top 5
+  var tally = {}, pending = 0;
+  function addBoard(d){
+    d.top.slice(0, 5).forEach(function(r, i){
+      var k = norm(r.name); if (!tally[k]) tally[k] = {name: r.name, pts: 0};
+      tally[k].pts += 5 - i;
+    });
+  }
+  function showPoints(){
+    var box = document.getElementById("tpBox");
+    var list = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return (b.pts - a.pts) || a.name.localeCompare(b.name); });
+    if (!list.length){ box.hidden = true; return; }
+    var cut = list.length > 5 ? list[4].pts : -1; // the top five, plus anyone tied with fifth
+    list = list.filter(function(r, i){ return i < 5 || r.pts === cut; });
+    var medals = ["🥇", "🥈", "🥉", "4", "5"], rank = 0, prev = null;
+    box.innerHTML = "<h2>Speed game points leaders</h2><ol>" + list.map(function(r, i){
+      if (r.pts !== prev){ rank = i; prev = r.pts; }
+      return "<li" + (me && norm(r.name) === me ? " class=\"me\"" : "") + "><span class=\"m\">" + (medals[rank] || String(rank + 1)) + "</span><span class=\"n\">" + esc(r.name) + "</span><span class=\"p\">" + r.pts + " pts</span></li>";
+    }).join("") + "</ol><p class=\"tpnote\">Points for placing in each speed game’s class top 5 (1-minute round): 1st 5, 2nd 4, 3rd 3, 4th 2, 5th 1.</p>";
+    box.hidden = false;
+  }
   document.querySelectorAll("a.game").forEach(function(a){
     var g = GAMES[a.getAttribute("href")]; if (!g) return;
     var textBox = a.querySelector("span:not(.icon):not(.arrow)"); if (!textBox) return;
-    var p = document.createElement("div"); p.className = "champ"; p.textContent = "Loading the class top 5…"; textBox.appendChild(p);
+    var p = document.createElement("p"); p.className = "champ"; textBox.appendChild(p);
+    pending++;
     fetch(URL + "?action=top&sheet=math&game=" + encodeURIComponent(g[0]) + "&setting=" + encodeURIComponent(g[1]))
       .then(function(r){ return r.json(); }).then(function(d){
         if (!d || !d.ok){ p.remove(); return; }
-        if (!d.top.length){ p.innerHTML = "<span class=\"k\">🏆 Class top 5 (1-minute round):</span> no scores yet"; return; }
-        p.innerHTML = "<span class=\"k\">🏆 Class top 5 (1-minute round)</span><ol>" + d.top.slice(0, 5).map(function(r, i){
-          var mine = me && String(r.name).toLowerCase().replace(/\s+/g, " ").trim() === me;
-          return "<li" + (mine ? " class=\"me\"" : "") + ">" + medals[i] + " " + esc(r.name) + " · " + esc(r.score) + "</li>";
-        }).join("") + "</ol>";
-      }).catch(function(){ p.remove(); });
+        addBoard(d);
+        if (!d.top.length){ p.textContent = "🏆 No champ yet"; return; }
+        var r = leaderOf(d.top);
+        p.innerHTML = "🏆 Champ: <b>" + esc(r.name) + "</b> · " + esc(r.score) + " pts";
+      }).catch(function(){ p.remove(); })
+      .then(function(){ if (--pending === 0) showPoints(); });
   });
 })();
 </script>
