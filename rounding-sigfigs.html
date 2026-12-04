@@ -88,7 +88,7 @@ button:focus-visible{outline:3px solid var(--unit); outline-offset:2px}
 .row.done.good .a{color:var(--good); font-weight:700}
 .row.done.bad .a s{color:var(--bad)}
 .row.done.bad .fix{color:var(--ink); font-weight:700; margin-left:.3em}
-.row.cur{font-size:clamp(1.7rem, 7vw, 2.8rem); font-weight:700; margin:.5rem 0}
+.row.cur{font-size:clamp(1.35rem, 5.2vw, 2rem); font-weight:700; margin:.5rem 0}
 .box{display:inline-block; min-width:3ch; border-bottom:.07em solid var(--rod); text-align:left}
 .box::after{
   content:""; display:inline-block; width:.06em; height:.8em; background:var(--ink);
@@ -96,7 +96,7 @@ button:focus-visible{outline:3px solid var(--unit); outline-offset:2px}
 }
 .u{margin-left:.3em; font-weight:500}
 @keyframes blink{50%{opacity:0}}
-.row.next{font-size:1.1rem; color:var(--muted)}
+.row.next{font-size:clamp(1.35rem, 5.2vw, 2rem); color:var(--muted)}
 .row.next + .row.next{opacity:.5}
 .row.fresh.good{animation:popg .35s ease-out}
 .row.fresh.bad{animation:shake .35s ease-out}

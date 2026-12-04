@@ -84,14 +84,14 @@ button:focus-visible{outline:3px solid var(--unit); outline-offset:2px}
 .row.done.good .a{color:var(--good); font-weight:700}
 .row.done.bad .a s{color:var(--bad)}
 .row.done.bad .fix{color:var(--ink); font-weight:700; margin-left:.4em}
-.row.cur{font-size:clamp(2.8rem, 12vw, 4.6rem); font-weight:700; margin:.35rem 0}
+.row.cur{font-size:clamp(1.9rem, 7.7vw, 2.9rem); font-weight:700; margin:.35rem 0}
 .box{display:inline-block; min-width:2.1ch; border-bottom:.07em solid var(--rod); position:relative}
 .box::after{
   content:""; display:inline-block; width:.06em; height:.8em; background:var(--ink);
   margin-left:.04em; vertical-align:-.05em; animation:blink 1s steps(1) infinite;
 }
 @keyframes blink{50%{opacity:0}}
-.row.next{font-size:1.35rem; color:var(--muted)}
+.row.next{font-size:clamp(1.9rem, 7.7vw, 2.9rem); color:var(--muted)}
 .row.next + .row.next{opacity:.5}
 .row.fresh.good{animation:popg .35s ease-out}
 .row.fresh.bad{animation:shake .35s ease-out}

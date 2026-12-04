@@ -52,6 +52,11 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 .game h2{margin:0; font-size:1.25rem}
 .game p{margin:.2rem 0 0; color:var(--muted); font-size:.92rem}
 .arrow{margin-left:auto; color:var(--rod); font-size:1.4rem; flex:none}
+.champ{font-size:.85rem; margin:.4rem 0 0; color:var(--ink)}
+.champ ol{list-style:none; margin:.2rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.15rem .8rem}
+.champ li{white-space:nowrap}
+.champ .me{color:var(--rod); font-weight:700}
+.champ .k{color:var(--muted)}
 .namebox{border:1.5px solid var(--line, #e2ddcf); border-radius:14px; padding:.8rem 1rem; margin:0 0 1.2rem; background:var(--field, #fff)}
 .namebox label{display:block; font-weight:700; margin-bottom:.4rem}
 .namerow{display:flex; gap:.5rem}
@@ -117,6 +122,33 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     </a></li>
   </ul>
 </main>
+<script src="scores-config.js"></script>
+<script>
+(function(){
+  // ----- each game's class top 5 (default setting: Both or All, 1-minute round), from the class leaderboard -----
+  var URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
+  if (!URL) return;
+  var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+  var me = "";
+  try { me = (localStorage.getItem("trivia:name") || "").toLowerCase().replace(/\s+/g, " ").trim(); } catch(e){}
+  var medals = ["🥇", "🥈", "🥉", "4.", "5."];
+  document.querySelectorAll("a.game").forEach(function(a){
+    var g = GAMES[a.getAttribute("href")]; if (!g) return;
+    var textBox = a.querySelector("span:not(.icon):not(.arrow)"); if (!textBox) return;
+    var p = document.createElement("div"); p.className = "champ"; p.textContent = "Loading the class top 5…"; textBox.appendChild(p);
+    fetch(URL + "?action=top&sheet=math&game=" + encodeURIComponent(g[0]) + "&setting=" + encodeURIComponent(g[1]))
+      .then(function(r){ return r.json(); }).then(function(d){
+        if (!d || !d.ok){ p.remove(); return; }
+        if (!d.top.length){ p.innerHTML = "<span class=\"k\">🏆 Class top 5 (1-minute round):</span> no scores yet"; return; }
+        p.innerHTML = "<span class=\"k\">🏆 Class top 5 (1-minute round)</span><ol>" + d.top.slice(0, 5).map(function(r, i){
+          var mine = me && String(r.name).toLowerCase().replace(/\s+/g, " ").trim() === me;
+          return "<li" + (mine ? " class=\"me\"" : "") + ">" + medals[i] + " " + esc(r.name) + " · " + esc(r.score) + "</li>";
+        }).join("") + "</ol>";
+      }).catch(function(){ p.remove(); });
+  });
+})();
+</script>
 <script>
 (function(){
   // the student's name, remembered on this device for every game (math, trivia and bridge)
