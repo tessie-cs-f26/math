@@ -144,12 +144,12 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     top.forEach(function(r){ if (r.score === top[0].score && acc(r) === acc(top[0]) && (r.t || 0) > (best.t || 0)) best = r; });
     return best;
   }
-  // speed points: 5 for 1st, 4 for 2nd, 3 for 3rd, 2 for 4th, 1 for 5th on each game's class top 5
+  // speed points: 8 for 1st, 5 for 2nd, 3 for 3rd, 2 for 4th, 1 for 5th on each game's class top 5
   var tally = {}, pending = 0;
   function addBoard(d){
     d.top.slice(0, 5).forEach(function(r, i){
       var k = norm(r.name); if (!tally[k]) tally[k] = {name: r.name, pts: 0};
-      tally[k].pts += 5 - i;
+      tally[k].pts += [8, 5, 3, 2, 1][i];
     });
   }
   function showPoints(){
@@ -162,7 +162,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     box.innerHTML = "<h2>Speed game points leaders</h2><ol>" + list.map(function(r, i){
       if (r.pts !== prev){ rank = i; prev = r.pts; }
       return "<li" + (me && norm(r.name) === me ? " class=\"me\"" : "") + "><span class=\"m\">" + (medals[rank] || String(rank + 1)) + "</span><span class=\"n\">" + esc(r.name) + "</span><span class=\"p\">" + r.pts + " pts</span></li>";
-    }).join("") + "</ol><p class=\"tpnote\">Points for placing in each speed game’s class top 5 (1-minute round): 1st 5, 2nd 4, 3rd 3, 4th 2, 5th 1.</p>";
+    }).join("") + "</ol><p class=\"tpnote\">Points for placing in each speed game’s class top 5 (1-minute round): 1st 8, 2nd 5, 3rd 3, 4th 2, 5th 1.</p>";
     box.hidden = false;
   }
   document.querySelectorAll("a.game").forEach(function(a){
