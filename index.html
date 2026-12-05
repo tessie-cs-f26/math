@@ -59,6 +59,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 .tpbox li{display:flex; gap:.6rem; align-items:baseline; padding:.25rem 0; border-top:1px solid var(--line); font-size:1.05rem}
 .tpbox li:first-child{border-top:0}
 .tpbox .m{width:1.6rem; text-align:center; font-weight:700; opacity:.85} .tpbox .n{flex:1; font-weight:700} .tpbox .p{font-weight:700}
+.tpbox ol.mine{margin-top:.35rem; padding-top:.35rem; border-top:2px dashed var(--line, #e2ddcf)}
 .tpbox li.me .n{color:var(--rod)}
 .tpnote{font-size:.8rem; color:var(--muted); margin:.4rem 0 0}
 .namebox{border:1.5px solid var(--line, #e2ddcf); border-radius:14px; padding:.8rem 1rem; margin:0 0 1.2rem; background:var(--field, #fff)}
@@ -153,18 +154,32 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     });
   }
   function showPoints(){
-    var box = document.getElementById("tpBox");
-    var list = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return (b.pts - a.pts) || a.name.localeCompare(b.name); });
-    if (!list.length){ box.hidden = true; return; }
-    var cut = list.length > 5 ? list[4].pts : -1; // the top five, plus anyone tied with fifth
-    list = list.filter(function(r, i){ return i < 5 || r.pts === cut; });
-    var medals = ["🥇", "🥈", "🥉", "4", "5"], rank = 0, prev = null;
-    box.innerHTML = "<h2>Speed game points leaders</h2><ol>" + list.map(function(r, i){
-      if (r.pts !== prev){ rank = i; prev = r.pts; }
-      return "<li" + (me && norm(r.name) === me ? " class=\"me\"" : "") + "><span class=\"m\">" + (medals[rank] || String(rank + 1)) + "</span><span class=\"n\">" + esc(r.name) + "</span><span class=\"p\">" + r.pts + " pts</span></li>";
-    }).join("") + "</ol><p class=\"tpnote\">Points for placing in each speed game’s class top 5 (1-minute round): 1st 8, 2nd 5, 3rd 3, 4th 2, 5th 1.</p>";
+    var box = document.getElementById("tpBox"); if (!box) return;
+    var all = Object.keys(tally).map(function(k){ return tally[k]; }).sort(function(a, b){ return (b.pts - a.pts) || a.name.localeCompare(b.name); });
+    if (!all.length){ box.hidden = true; return; }
+    // rank with ties (tied players share a place)
+    var rank = 0, prev = null;
+    all.forEach(function(r, i){ if (r.pts !== prev){ rank = i; prev = r.pts; } r.rank = rank; });
+    // the top ten, plus anyone tied with tenth place
+    var cut = all.length > 10 ? all[9].pts : -1;
+    var shown = all.filter(function(r, i){ return i < 10 || r.pts === cut; });
+    // this device's saved name, so a student outside the top ten still sees their own total
+    var myName = ""; try { myName = (localStorage.getItem("trivia:name") || "").trim(); } catch(e){}
+    var me = tpNorm(myName), medals = ["🥇", "🥈", "🥉"];
+    function row(r){
+      var m = r.rank == null ? "–" : (medals[r.rank] || String(r.rank + 1));
+      return "<li" + (me && tpNorm(r.name) === me ? " class=\"me\"" : "") + "><span class=\"m\">" + m + "</span><span class=\"n\">" + esc(r.name) + "</span><span class=\"p\">" + r.pts + " pts</span></li>";
+    }
+    var html = "<h2>Speed game points leaders</h2><ol>" + shown.map(row).join("") + "</ol>";
+    if (me && !shown.some(function(r){ return tpNorm(r.name) === me; })){
+      var mine = all.filter(function(r){ return tpNorm(r.name) === me; })[0] || {name: myName, pts: 0, rank: null};
+      html += "<ol class=\"mine\">" + row(mine) + "</ol>";
+    }
+    box.innerHTML = html + "<p class=\"tpnote\">Points for placing in each speed game’s class top 5 (1-minute round): 1st 8, 2nd 5, 3rd 3, 4th 2, 5th 1.</p>";
     box.hidden = false;
   }
+  function tpNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
+  window.tpRefresh = function(){ if (pending === 0) showPoints(); };
   document.querySelectorAll("a.game").forEach(function(a){
     var g = GAMES[a.getAttribute("href")]; if (!g) return;
     var textBox = a.querySelector("span:not(.icon):not(.arrow)"); if (!textBox) return;
@@ -190,6 +205,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   function save(){
     var n = who.value.trim().slice(0, 15);
     try { if (n) localStorage.setItem("trivia:name", n); else localStorage.removeItem("trivia:name"); } catch(e){}
+    if (window.tpRefresh) window.tpRefresh();
     note.textContent = n ? "Saved, " + n + "! Every game will fill in your name." : "Name cleared.";
   }
   document.getElementById("whoSave").addEventListener("click", save);
