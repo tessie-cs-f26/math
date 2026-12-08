@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiz Bowl Math</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbfbf7; --ink:#1d2a5c; --muted:#6b7394; --line:#d9dcea; --field:#ffffff;
+  --unit:#e9b414; --rod:#3a6fd0; --good:#1f8456; --bad:#c9403a;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#131933; --ink:#eef0fa; --muted:#9aa2c4; --line:#2c3560; --field:#1b2347;
+    --unit:#f2c230; --rod:#6f9ef0; --good:#4cc48b; --bad:#ff7a73;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#131933; --ink:#eef0fa; --muted:#9aa2c4; --line:#2c3560; --field:#1b2347;
+  --unit:#f2c230; --rod:#6f9ef0; --good:#4cc48b; --bad:#ff7a73;
+  color-scheme:dark;
+}
+html{height:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0; min-height:100%; background:var(--paper); color:var(--ink); font-family:"Lexend", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric:tabular-nums; line-height:1.45}
+.app{max-width:40rem; margin:0 auto; padding:1.25rem 1.25rem 2rem}
+header{display:flex; align-items:center; gap:.85rem}
+header svg{flex:none; width:3.6rem; height:auto}
+h1{margin:0; font-size:2rem; font-weight:700; letter-spacing:-.02em; line-height:1.1}
+.sub{margin:.35rem 0 0; color:var(--muted); font-size:.95rem; max-width:34rem}
+.top-home{display:inline-block; font-size:.85rem; color:var(--muted); text-decoration:none; margin-bottom:.6rem}
+.top-home:hover{color:var(--rod)}
+
+.settings{display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; margin:1.25rem 0 1rem}
+.seg{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap}
+.seg-name{font-size:.85rem; color:var(--muted)}
+.seg-btns{display:inline-flex; flex-wrap:wrap; border:1.5px solid var(--line); border-radius:18px; padding:2px; background:var(--field)}
+.seg-btns button{font:inherit; font-size:.88rem; color:var(--ink); background:transparent; border:0; padding:.35rem .8rem; border-radius:999px; cursor:pointer}
+.seg-btns button[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+.seg-btns button:disabled{cursor:not-allowed; opacity:.55}
+button:focus-visible{outline:3px solid var(--unit); outline-offset:2px}
+
+.stats{display:flex; justify-content:space-between; align-items:flex-end; margin-top:.5rem}
+.stat{display:flex; flex-direction:column}
+.stat.right{align-items:flex-end}
+.big{font-size:2.4rem; font-weight:700; line-height:1}
+.lbl{font-size:.8rem; color:var(--muted)}
+.timebar{height:6px; background:var(--line); border-radius:3px; margin:.6rem 0 0; overflow:hidden}
+#timefill{height:100%; width:100%; background:var(--rod); transform-origin:left center; transform:scaleX(0)}
+
+.stage{min-height:21rem; display:flex; flex-direction:column; justify-content:center; padding:1.25rem 0}
+[hidden]{display:none !important}
+.ready{text-align:center}
+.ready p{font-size:1.3rem; margin:0 0 1rem}
+.kbd{display:inline-block; border:1.5px solid var(--line); border-bottom-width:3px; border-radius:6px; padding:0 .4em; font-size:.9em; background:var(--field)}
+.primary{font:inherit; font-weight:700; font-size:1.1rem; color:var(--paper); background:var(--rod); border:0; border-radius:999px; padding:.7rem 1.6rem; cursor:pointer}
+.primary.small{font-size:.95rem; padding:.55rem 1.1rem}
+
+.card{border:1.5px solid var(--line); border-radius:16px; background:var(--field); padding:1.2rem 1.3rem}
+.ptopic{font-size:.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:0 0 .4rem}
+.pq{font-size:1.35rem; line-height:1.5; margin:0}
+.ansrow{display:flex; align-items:baseline; gap:.4rem; margin-top:1.1rem; font-size:1.9rem; font-weight:700; flex-wrap:wrap}
+.box{display:inline-block; min-width:3ch; border-bottom:.07em solid var(--rod)}
+.box::after{content:""; display:inline-block; width:.06em; height:.8em; background:var(--ink); margin-left:.04em; vertical-align:-.05em; animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.unit{font-size:1.1rem; font-weight:500; color:var(--muted)}
+.fmt{font-size:.82rem; color:var(--muted); margin:.6rem 0 0}
+.last{margin:.9rem 0 0; font-size:1rem; min-height:1.5em}
+.last.good{color:var(--good); font-weight:700}
+.last.bad{color:var(--bad)}
+.last.bad b{color:var(--ink)}
+.ov{text-decoration:overline}
+
+.over{text-align:center}
+.over h2{margin:0; font-size:1.1rem; color:var(--muted); font-weight:500}
+.final{font-size:3.2rem; font-weight:700; margin:.2rem 0 0; line-height:1.1}
+.final small{display:block; font-size:1rem; font-weight:400; color:var(--muted)}
+#bestLine{margin:.6rem 0 0; font-size:1rem}
+#bestLine.new{color:var(--good); font-weight:700}
+.misses{margin:1.25rem auto 0; max-width:30rem; text-align:left}
+.misses h3{font-size:1rem; margin:0 0 .4rem; font-weight:500}
+.misses ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:.5rem}
+.misses li{border:1.5px solid var(--line); border-radius:10px; padding:.55rem .8rem; background:var(--field)}
+.misses .mq{font-weight:500}
+.misses .ma{margin-top:.2rem}
+.misses .ma b{color:var(--good)}
+.misses .ma s{color:var(--bad)}
+.misses .mw{font-size:.86rem; color:var(--muted); margin-top:.2rem}
+.clean{margin:1rem 0 0; color:var(--good)}
+.over .actions{margin-top:1.4rem}
+.over .hint{margin:.6rem 0 0; color:var(--muted); font-size:.88rem}
+details.rules{margin:.9rem 0 0; font-size:.92rem}
+details.rules summary{cursor:pointer; color:var(--rod); font-weight:500}
+details.rules ul{margin:.4rem 0 0; padding-left:1.3rem}
+details.rules li{margin:.2rem 0}
+
+.pad{display:none; grid-template-columns:repeat(4,1fr); gap:.5rem; max-width:22rem; margin:0 auto}
+.pad button{font:inherit; font-size:1.4rem; font-weight:500; padding:.55rem 0; border-radius:12px; border:1.5px solid var(--line); background:var(--field); color:var(--ink); cursor:pointer; touch-action:manipulation}
+.pad button:active{background:var(--line)}
+.pad .enter{grid-column:span 2; background:var(--rod); color:var(--paper); border-color:var(--rod); font-size:1.15rem; font-weight:700}
+@media (pointer:coarse){ .pad.on{display:grid} }
+footer{margin-top:1.5rem; color:var(--muted); font-size:.85rem; border-top:1px solid var(--line); padding-top:.8rem}
+footer p{margin:.25rem 0}
+
+.lb{margin:1.5rem auto 0; max-width:22rem; text-align:left}
+.lb h3{font-size:.95rem; font-weight:500; color:var(--muted); margin:0 0 .45rem; text-align:center}
+.lb ol{margin:0; padding:0; list-style:none; counter-reset:r; border:1.5px solid var(--line); border-radius:12px; background:var(--field); overflow:hidden}
+.lb li{counter-increment:r; display:flex; gap:.6rem; align-items:baseline; padding:.35rem .8rem; border-top:1px solid var(--line)}
+.lb li:first-child{border-top:0}
+.lb li::before{content:counter(r); width:1.4rem; color:var(--muted); font-size:.85rem}
+.lb .lb-n{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.lb .lb-s{font-weight:700}
+.lb .lb-s small{font-weight:400; color:var(--muted)}
+.lb li.me{background:color-mix(in srgb, var(--rod) 18%, transparent); font-weight:700}
+.lb-note{color:var(--muted); font-size:.9rem; text-align:center; margin:0}
+.lb-clear{display:block; margin:.5rem auto 0; font:inherit; font-size:.8rem; color:var(--muted); background:none; border:0; text-decoration:underline; cursor:pointer}
+.save-row{display:flex; gap:.5rem}
+.save-row input{flex:1; min-width:0; font:inherit; font-size:1rem; padding:.55rem .9rem; border:1.5px solid var(--line); border-radius:999px; background:var(--field); color:var(--ink)}
+.home-link{display:inline-block; margin-left:.6rem; font:inherit; font-weight:700; font-size:1.1rem; color:var(--rod); background:transparent; border:2px solid var(--rod); border-radius:999px; padding:.6rem 1.4rem; text-decoration:none}
+.cb{margin-top:1.4rem}
+.cb .cb-note{font-size:.8rem; color:var(--muted); margin:.4rem 0 .7rem; text-align:center}
+.cb .cb-msg{font-size:.9rem; text-align:center; margin:.4rem 0 .6rem}
+.cb .cb-msg.err{color:var(--bad)}
+.cb .cb-msg.okm{color:var(--good); font-weight:700}
+.cb-toggle{text-align:center; margin:.5rem 0 0}
+.cb-tbtn{font:inherit; font-size:.85rem; color:var(--muted); background:none; border:0; text-decoration:underline; cursor:pointer; padding:.2rem .4rem}
+.cb-who{font-size:.85rem; color:var(--muted); text-align:center; margin:.2rem 0 .4rem}
+.cb-who b{color:var(--ink)}
+.cb-start{margin:1rem auto 0; max-width:22rem}
+.cb-start h3{font-size:.95rem; font-weight:500; color:var(--muted); margin:0 0 .45rem; text-align:center}
+.cb-start ol{margin:0; padding:0 0 0 1.8rem; border:1.5px solid var(--line); border-radius:12px; background:var(--field); text-align:left}
+.cb-start li{padding:.3rem .6rem .3rem .2rem; border-top:1px solid var(--line); display:flex; gap:.5rem; align-items:baseline}
+.cb-start li:first-child{border-top:0}
+.cb-start .n{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cb-start .s{font-weight:700}
+.cb-start li.me{font-weight:700; color:var(--rod)}
+@media (prefers-reduced-motion: reduce){ .box::after{animation:none} }
+/* while playing, hide the header and settings so the problem and keypad fit on a phone */
+body.playing header, body.playing details.rules, body.playing .settings, body.playing .top-home{display:none}
+body.playing .stage{min-height:0; padding:.8rem 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <a class="top-home" href="./" data-home>← All math games</a>
+  <header>
+    <svg viewBox="0 0 64 40" aria-hidden="true">
+      <rect x="1" y="1" width="62" height="38" rx="9" fill="var(--rod)"/>
+      <text x="32" y="26" text-anchor="middle" font-size="14" font-weight="700" font-family="Lexend, sans-serif" fill="#ffffff">x = ?</text>
+    </svg>
+    <div>
+      <h1>Quiz Bowl Math</h1>
+      <p class="sub">Computation problems like the ones in quiz bowl tossups. The numbers change every time. Keep a pencil and scratch paper handy: each one should take about 10 seconds.</p>
+    </div>
+  </header>
+
+  <details class="rules">
+    <summary>How to answer</summary>
+    <ul>
+      <li>Type a whole number, a negative number (use the − key), a decimal, or a fraction with a slash, like 7/12.</li>
+      <li>Any equal value counts: 3/4, 6/8 and 0.75 are all right.</li>
+      <li>Money: type just the number, like 31.35.</li>
+      <li>Answers “in terms of π” only need the number in front of π: for 49π, type 49.</li>
+      <li>Race to 10: answer 10 problems as fast as you can. Most right wins; ties go to the faster time.</li>
+    </ul>
+  </details>
+
+  <div class="settings">
+    <div class="seg"><span class="seg-name" id="fmtLbl">Format</span>
+      <div class="seg-btns" role="group" aria-labelledby="fmtLbl" data-setting="fmt">
+        <button type="button" data-v="race" aria-pressed="true">Race to 10</button>
+        <button type="button" data-v="practice" aria-pressed="false">Practice</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="big" id="time">0:00</span><span class="lbl" id="tlbl">time</span></div>
+    <div class="stat right" aria-live="polite"><span class="big" id="right">0</span><span class="lbl" id="tried">right</span></div>
+  </div>
+  <div class="timebar"><div id="timefill"></div></div>
+
+  <main class="stage">
+    <section class="ready" id="readyView">
+      <p>Press <span class="kbd">Space</span> or <span class="kbd">Enter</span> to start</p>
+      <button type="button" class="primary" id="startBtn">Start</button>
+      <div class="cb-start" id="cbStart" hidden></div>
+      <div class="lb" id="lbReady"></div>
+    </section>
+
+    <section id="playView" hidden>
+      <div class="card">
+        <p class="ptopic" id="pTopic"></p>
+        <p class="pq" id="pQ"></p>
+        <div class="ansrow"><span class="unit" id="pPre"></span><span class="box" id="pBox"></span><span class="unit" id="pUnit"></span></div>
+        <p class="fmt" id="pFmt"></p>
+      </div>
+      <p class="last" id="lastLine"></p>
+    </section>
+
+    <section class="over" id="overView" hidden>
+      <h2 id="overTitle">Done!</h2>
+      <p class="final"><span id="fRight">0</span><small id="fTried"></small></p>
+      <p id="bestLine"></p>
+      <div class="lb cb" id="classBoard" hidden></div>
+      <div class="lb" id="lbOver"></div>
+      <div class="misses" id="missWrap" hidden>
+        <h3>Problems to review</h3>
+        <ul id="missList"></ul>
+      </div>
+      <p class="clean" id="cleanLine" hidden>No misses this round.</p>
+      <div class="actions"><button type="button" class="primary" id="againBtn">Play again</button><a class="home-link" href="./" data-home>All math games</a></div>
+      <p class="hint">or press <span class="kbd">Space</span>. Press <span class="kbd">X</span> to reset.</p>
+    </section>
+  </main>
+
+  <div class="pad" id="pad" aria-label="Number pad">
+    <button type="button" data-d="7">7</button><button type="button" data-d="8">8</button><button type="button" data-d="9">9</button><button type="button" data-d="back" aria-label="Delete">⌫</button>
+    <button type="button" data-d="4">4</button><button type="button" data-d="5">5</button><button type="button" data-d="6">6</button><button type="button" data-d="/">/</button>
+    <button type="button" data-d="1">1</button><button type="button" data-d="2">2</button><button type="button" data-d="3">3</button><button type="button" data-d=".">.</button>
+    <button type="button" data-d="0">0</button><button type="button" data-d="-">−</button>
+    <button type="button" class="enter" data-d="enter">Enter</button>
+  </div>
+
+  <footer>
+    <p>Type your answer and press <span class="kbd">Enter</span>. <span class="kbd">X</span> resets.</p>
+  </footer>
+</div>
+
+<script src="scores-config.js"></script>
+<script>
+(function(){
+  // ===================== problem generators =====================
+  // Every generator returns {q, ans:[num, den], why, pre?, unit?, money?}.
+  // Numbers are kept small enough to work in about 10 seconds with pencil and paper.
+  function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+  function gcd(a, b){ a = Math.abs(a); b = Math.abs(b); while (b){ var t = a % b; a = b; b = t; } return a; }
+  function lcm(a, b){ return a / gcd(a, b) * b; }
+  function R(n, d){ d = d || 1; if (d < 0){ n = -n; d = -d; } var g = gcd(n, d) || 1; return [n / g, d / g]; }
+  function fs(r){ return r[1] === 1 ? neg(r[0]) : neg(r[0]) + "/" + r[1]; } // fraction as text
+  function neg(n){ return n < 0 ? "−" + (-n) : String(n); }
+  function money(c){ return "$" + (c / 100).toFixed(2); }
+  function fr(n, d){ return n + "/" + d; }
+  var PRIMES = [2, 3, 5, 7, 11, 13];
+
+  var GEN = {num: [], frac: [], geo: [], count: [], alg: []};
+  function add(topic, f){ GEN[topic].push(f); }
+
+  // ----- Number -----
+  add("num", function(){ // greatest common factor
+    var g, m1, m2;
+    do { g = ri(2, 12); m1 = ri(2, 9); m2 = ri(2, 9); } while (m1 === m2 || gcd(m1, m2) !== 1 || g * Math.max(m1, m2) > 120);
+    var a = g * m1, b = g * m2;
+    return {q: "What is the greatest common factor of " + a + " and " + b + "?", ans: R(g),
+      why: a + " = " + g + " × " + m1 + " and " + b + " = " + g + " × " + m2 + ", and " + m1 + " and " + m2 + " share no factor."};
+  });
+  add("num", function(){ // least common multiple
+    var a, b, L;
+    do { a = ri(4, 15); b = ri(4, 15); L = lcm(a, b); } while (a === b || L === a || L === b || L > 120);
+    return {q: "What is the least common multiple of " + a + " and " + b + "?", ans: R(L),
+      why: "LCM = " + a + " × " + b + " ÷ GCF(" + a + ", " + b + ") = " + (a * b) + " ÷ " + gcd(a, b) + " = " + L + "."};
+  });
+  add("num", function(){ // smallest multiple greater than m
+    var n = ri(6, 15), m = ri(40, 150), k = Math.floor(m / n) + 1;
+    return {q: "What is the smallest multiple of " + n + " that is greater than " + m + "?", ans: R(n * k),
+      why: n + " × " + (k - 1) + " = " + (n * (k - 1)) + " is not more than " + m + ", so the next one is " + n + " × " + k + " = " + (n * k) + "."};
+  });
+  add("num", function(){ // squares and square roots
+    var n = ri(11, 20);
+    if (Math.random() < 0.5) return {q: "What is " + n + " squared?", ans: R(n * n), why: n + " × " + n + " = " + (n * n) + "."};
+    return {q: "What is the square root of " + (n * n) + "?", ans: R(n), why: n + " × " + n + " = " + (n * n) + "."};
+  });
+  add("num", function(){ // order of operations
+    var a = ri(2, 9), b = ri(2, 9), c = ri(2, 9), e = ri(2, 6), d = e * ri(2, 6);
+    var v = a + b * c - d / e;
+    return {q: "Evaluate: " + a + " + " + b + " × " + c + " − " + d + " ÷ " + e, ans: R(v),
+      why: "Multiply and divide first: " + b + " × " + c + " = " + (b * c) + " and " + d + " ÷ " + e + " = " + (d / e) + ". Then " + a + " + " + (b * c) + " − " + (d / e) + " = " + v + "."};
+  });
+  add("num", function(){ // remainder
+    var d = ri(3, 12), n;
+    do { n = ri(50, 150); } while (n % d === 0);
+    var qq = Math.floor(n / d);
+    return {q: "What is the remainder when " + n + " is divided by " + d + "?", ans: R(n % d),
+      why: d + " × " + qq + " = " + (d * qq) + ", and " + n + " − " + (d * qq) + " = " + (n % d) + "."};
+  });
+  add("num", function(){ // binary to base 10
+    var v = ri(9, 31), b = v.toString(2);
+    var parts = []; for (var i = 0; i < b.length; i++) if (b[i] === "1") parts.push(Math.pow(2, b.length - 1 - i));
+    return {q: "Convert the binary number " + b + " to base 10.", ans: R(v), why: parts.join(" + ") + " = " + v + "."};
+  });
+  add("num", function(){ // sum 1 to n
+    var n = ri(10, 20), s = n * (n + 1) / 2;
+    return {q: "What is the sum of the whole numbers from 1 to " + n + "?", ans: R(s), why: n + " × " + (n + 1) + " ÷ 2 = " + s + "."};
+  });
+  add("num", function(){ // number of factors
+    var n = pick([12, 18, 20, 24, 28, 30, 32, 36, 40, 42, 44, 45, 48, 50, 54, 56, 60, 64, 72, 80, 81, 90, 96, 100]);
+    var f = []; for (var i = 1; i <= n; i++) if (n % i === 0) f.push(i);
+    return {q: "How many positive factors does " + n + " have?", ans: R(f.length), why: "The factors are " + f.join(", ") + "."};
+  });
+  add("num", function(){ // powers
+    var b = pick([2, 2, 3, 4, 5]), e = b === 2 ? ri(6, 10) : b === 3 ? ri(3, 5) : b === 4 ? ri(3, 4) : ri(3, 4), v = Math.pow(b, e);
+    return {q: "What is " + b + " to the " + e + (e === 3 ? "rd" : "th") + " power?", ans: R(v),
+      why: Array(e + 1).join(b + " × ").slice(0, -3) + " = " + v + "."};
+  });
+  add("num", function(){ // prime factor sum or largest prime factor
+    var p = pick([2, 3, 5]), q = pick([7, 11, 13, 17, 19]), k = pick([1, 2]), n = p * k * q;
+    if (k === 2 && p === 2) k = 1, n = p * q;
+    return {q: "What is the largest prime factor of " + n + "?", ans: R(q), why: n + " = " + (n / q) + " × " + q + ", and " + q + " is prime."};
+  });
+
+  // ----- Fractions, decimals and percents -----
+  add("frac", function(){ // add or subtract fractions
+    var D = [2, 3, 4, 5, 6, 8, 10, 12], b, d, a, c;
+    do { b = pick(D); d = pick(D); } while (b === d || lcm(b, d) > 24);
+    do { a = ri(1, b - 1); } while (gcd(a, b) !== 1);
+    do { c = ri(1, d - 1); } while (gcd(c, d) !== 1);
+    var L = lcm(b, d), x = a * L / b, y = c * L / d, sub = Math.random() < 0.4 && x !== y;
+    if (sub && x < y){ var t = a; a = c; c = t; t = b; b = d; d = t; t = x; x = y; y = t; }
+    var r = R(sub ? x - y : x + y, L);
+    return {q: "What is " + fr(a, b) + (sub ? " − " : " + ") + fr(c, d) + "? Give a fraction.", ans: r,
+      why: "Use denominator " + L + ": " + fr(x, L) + (sub ? " − " : " + ") + fr(y, L) + " = " + fr(sub ? x - y : x + y, L) + (r[1] !== L ? " = " + fs(r) : "") + "."};
+  });
+  add("frac", function(){ // multiply fractions with canceling
+    var a = ri(1, 5), b = ri(a + 1, 9), c = ri(1, 8), d = ri(c + 1, 12), r = R(a * c, b * d);
+    return {q: "What is " + fr(a, b) + " × " + fr(c, d) + "? Give a fraction in lowest terms.", ans: r,
+      why: "Multiply across: " + fr(a * c, b * d) + (r[1] !== b * d ? " = " + fs(r) : "") + "."};
+  });
+  add("frac", function(){ // fraction of a number
+    var q = pick([3, 4, 5, 6, 8]), p, N = q * ri(3, 15);
+    do { p = ri(1, q - 1); } while (gcd(p, q) !== 1);
+    return {q: "What is " + fr(p, q) + " of " + N + "?", ans: R(p * N / q), why: N + " ÷ " + q + " = " + (N / q) + ", and " + (N / q) + " × " + p + " = " + (p * N / q) + "."};
+  });
+  add("frac", function(){ // divide by a fraction
+    var q = ri(2, 6), p, N;
+    do { p = ri(1, q + 2); } while (gcd(p, q) !== 1 || p === q);
+    N = p * ri(1, 6);
+    return {q: "What is " + N + " ÷ " + fr(p, q) + "?", ans: R(N * q, p), why: "Dividing by " + fr(p, q) + " is multiplying by " + fr(q, p) + ": " + N + " × " + q + " ÷ " + p + " = " + fs(R(N * q, p)) + "."};
+  });
+  add("frac", function(){ // repeating decimal to fraction
+    if (Math.random() < 0.4){
+      var a = ri(1, 8), r1 = R(a, 9);
+      return {q: "Write the repeating decimal 0.<span class=\"ov\">" + a + "</span> as a fraction in lowest terms.", ans: r1, why: "One repeating digit goes over 9: " + fr(a, 9) + (r1[1] !== 9 ? " = " + fs(r1) : "") + "."};
+    }
+    var ab; do { ab = ri(1, 98); } while (ab % 11 === 0);
+    var r = R(ab, 99), s = ab < 10 ? "0" + ab : String(ab);
+    return {q: "Write the repeating decimal 0.<span class=\"ov\">" + s + "</span> as a fraction in lowest terms.", ans: r,
+      why: "Two repeating digits go over 99: " + fr(ab, 99) + (r[1] !== 99 ? " = " + fs(r) : "") + "."};
+  });
+  add("frac", function(){ // decimal to fraction
+    var d = pick([4, 8, 20, 25, 40]), n; do { n = ri(1, d - 1); } while (gcd(n, d) !== 1);
+    var dec = String(n / d);
+    return {q: "Write " + dec + " as a fraction in lowest terms.", ans: R(n, d), why: dec + " = " + fr(n, d) + "."};
+  });
+  add("frac", function(){ // percent of a number
+    var p = pick([5, 10, 15, 20, 25, 30, 40, 60, 75, 120, 150]), N;
+    do { N = 10 * ri(2, 24); } while ((p * N) % 100 !== 0);
+    return {q: "What is " + p + "% of " + N + "?", ans: R(p * N / 100), why: N + " × " + p + " ÷ 100 = " + (p * N / 100) + "."};
+  });
+  add("frac", function(){ // percent change
+    var a = pick([20, 25, 40, 50, 60, 80, 120, 200]), p = pick([10, 20, 25, 50, 75]), up = Math.random() < 0.6, b = up ? a * (100 + p) / 100 : a * (100 - p) / 100;
+    if (b !== Math.round(b)) return GEN.frac[7]();
+    return {q: "A price goes from $" + a + " to $" + b + ". By what percent did it " + (up ? "increase" : "decrease") + "?", ans: R(p), unit: "%",
+      why: "The change is $" + Math.abs(b - a) + ", and " + Math.abs(b - a) + " ÷ " + a + " = " + (p / 100) + " = " + p + "%."};
+  });
+  add("frac", function(){ // sales tax or discount, in dollars
+    var price = pick([12, 16, 20, 24, 30, 40, 50, 60, 80]), tax = Math.random() < 0.5;
+    var rate = tax ? pick([5, 6, 8, 10]) : pick([10, 20, 25, 30, 40]);
+    var c = price * (tax ? 100 + rate : 100 - rate);
+    return {q: tax ? "A $" + price + " item has " + rate + "% sales tax. What is the total cost, in dollars?" : "A $" + price + " item is " + rate + "% off. What is the sale price, in dollars?",
+      ans: R(c, 100), pre: "$", money: true,
+      why: (tax ? "Tax is " : "The discount is ") + money(price * rate) + ", so the " + (tax ? "total" : "price") + " is " + money(c) + "."};
+  });
+  add("frac", function(){ // simple interest
+    var P = pick([100, 200, 300, 400, 500, 1000]), r = pick([2, 3, 4, 5, 6, 10]), t = ri(2, 5), I = P * r * t / 100;
+    return {q: "$" + P + " earns " + r + "% simple interest per year. How many dollars of interest does it earn in " + t + " years?", ans: R(I), pre: "$",
+      why: P + " × " + (r / 100) + " × " + t + " = " + I + "."};
+  });
+  add("frac", function(){ // ratio share
+    var a = ri(1, 5), b, k = ri(3, 10);
+    do { b = ri(2, 7); } while (b === a || gcd(a, b) !== 1);
+    var T = (a + b) * k;
+    return {q: "The ratio of boys to girls in a club is " + a + " to " + b + ". If there are " + T + " students, how many are girls?", ans: R(b * k),
+      why: "There are " + (a + b) + " parts, so each part is " + T + " ÷ " + (a + b) + " = " + k + ". Girls: " + b + " × " + k + " = " + (b * k) + "."};
+  });
+
+  // ----- Geometry -----
+  add("geo", function(){ // interior angle of a regular polygon
+    var N = {3: "triangle", 4: "square", 5: "pentagon", 6: "hexagon", 8: "octagon", 9: "nonagon", 10: "decagon", 12: "dodecagon"}, n = pick([5, 6, 8, 9, 10, 12]);
+    var a = 180 * (n - 2) / n;
+    return {q: "What is the measure of one interior angle of a regular " + N[n] + "?", ans: R(a), unit: "degrees",
+      why: "The angles add to 180 × " + (n - 2) + " = " + (180 * (n - 2)) + ", and " + (180 * (n - 2)) + " ÷ " + n + " = " + a + "."};
+  });
+  add("geo", function(){ // sum of interior angles
+    var n = ri(5, 12);
+    return {q: "What is the sum of the interior angles of a polygon with " + n + " sides?", ans: R(180 * (n - 2)), unit: "degrees",
+      why: "180 × (" + n + " − 2) = " + (180 * (n - 2)) + "."};
+  });
+  add("geo", function(){ // exterior angle / number of sides
+    var n = pick([5, 6, 8, 9, 10, 12, 15, 18, 20, 24, 30, 36]);
+    if (Math.random() < 0.5) return {q: "Each exterior angle of a regular polygon measures " + (360 / n) + " degrees. How many sides does it have?", ans: R(n), why: "360 ÷ " + (360 / n) + " = " + n + "."};
+    return {q: "What is the measure of one exterior angle of a regular polygon with " + n + " sides?", ans: R(360 / n), unit: "degrees", why: "Exterior angles add to 360, and 360 ÷ " + n + " = " + (360 / n) + "."};
+  });
+  add("geo", function(){ // complement, supplement, third angle
+    var t = ri(0, 2);
+    if (t === 0){ var a = ri(12, 78); return {q: "What is the complement of a " + a + "-degree angle?", ans: R(90 - a), unit: "degrees", why: "90 − " + a + " = " + (90 - a) + "."}; }
+    if (t === 1){ var b = ri(25, 165); return {q: "What is the supplement of a " + b + "-degree angle?", ans: R(180 - b), unit: "degrees", why: "180 − " + b + " = " + (180 - b) + "."}; }
+    var x = ri(25, 85), y = ri(25, 85);
+    return {q: "Two angles of a triangle measure " + x + " and " + y + " degrees. What is the third angle?", ans: R(180 - x - y), unit: "degrees",
+      why: "180 − " + x + " − " + y + " = " + (180 - x - y) + "."};
+  });
+  add("geo", function(){ // diagonals
+    var n = ri(5, 12);
+    return {q: "How many diagonals does a polygon with " + n + " sides have?", ans: R(n * (n - 3) / 2), why: n + " × " + (n - 3) + " ÷ 2 = " + (n * (n - 3) / 2) + "."};
+  });
+  add("geo", function(){ // Pythagorean triples
+    var T = pick([[3, 4, 5], [3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]]), k = T[0] === 3 ? ri(1, 8) : T[0] === 5 ? ri(1, 3) : 1;
+    var a = T[0] * k, b = T[1] * k, c = T[2] * k;
+    if (Math.random() < 0.5) return {q: "A right triangle has legs " + a + " and " + b + ". How long is the hypotenuse?", ans: R(c),
+      why: a + "² + " + b + "² = " + (a * a) + " + " + (b * b) + " = " + (c * c) + ", and the square root is " + c + "."};
+    return {q: "A right triangle has hypotenuse " + c + " and one leg " + a + ". How long is the other leg?", ans: R(b),
+      why: c + "² − " + a + "² = " + (c * c) + " − " + (a * a) + " = " + (b * b) + ", and the square root is " + b + "."};
+  });
+  add("geo", function(){ // circle in terms of pi
+    var r = ri(2, 12), t = ri(0, 2);
+    if (t === 0) return {q: "A circle has radius " + r + ". What is its area, in terms of π?", ans: R(r * r), unit: "π", why: "π × " + r + "² = " + (r * r) + "π."};
+    if (t === 1) return {q: "A circle has diameter " + (2 * r) + ". What is its area, in terms of π?", ans: R(r * r), unit: "π", why: "The radius is " + r + ", and π × " + r + "² = " + (r * r) + "π."};
+    return {q: "A circle has radius " + r + ". What is its circumference, in terms of π?", ans: R(2 * r), unit: "π", why: "2 × π × " + r + " = " + (2 * r) + "π."};
+  });
+  add("geo", function(){ // triangle, rectangle, trapezoid area
+    var t = ri(0, 2);
+    if (t === 0){ var b = ri(4, 16), h = ri(3, 12); if ((b * h) % 2) b++; return {q: "A triangle has base " + b + " and height " + h + ". What is its area?", ans: R(b * h / 2), why: b + " × " + h + " ÷ 2 = " + (b * h / 2) + "."}; }
+    if (t === 1){ var w = ri(3, 12), l = ri(w + 1, 15), P = 2 * (w + l);
+      return {q: "A rectangle has perimeter " + P + " and width " + w + ". What is its area?", ans: R(w * l), why: "The length is " + P + " ÷ 2 − " + w + " = " + l + ", so the area is " + w + " × " + l + " = " + (w * l) + "."}; }
+    var a = ri(3, 10), c = ri(a + 1, 14), hh = ri(2, 8); if (((a + c) * hh) % 2) hh++;
+    return {q: "A trapezoid has bases " + a + " and " + c + " and height " + hh + ". What is its area?", ans: R((a + c) * hh / 2), why: "(" + a + " + " + c + ") ÷ 2 × " + hh + " = " + ((a + c) * hh / 2) + "."};
+  });
+  add("geo", function(){ // cube and box
+    var e = ri(2, 9);
+    if (Math.random() < 0.5) return {q: "A cube has surface area " + (6 * e * e) + ". What is its volume?", ans: R(e * e * e),
+      why: "Each face has area " + (6 * e * e) + " ÷ 6 = " + (e * e) + ", so the edge is " + e + " and the volume is " + e + "³ = " + (e * e * e) + "."};
+    var l = ri(2, 10), w = ri(2, 6), h = ri(2, 5);
+    return {q: "A box is " + l + " by " + w + " by " + h + ". What is its volume?", ans: R(l * w * h), why: l + " × " + w + " × " + h + " = " + (l * w * h) + "."};
+  });
+  add("geo", function(){ // distance between points (triples)
+    var T = pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 6, 10], [4, 3, 5], [9, 12, 15]]), x = ri(-5, 5), y = ri(-5, 5);
+    var sx = pick([1, -1]), sy = pick([1, -1]);
+    return {q: "What is the distance between the points (" + neg(x) + ", " + neg(y) + ") and (" + neg(x + sx * T[0]) + ", " + neg(y + sy * T[1]) + ")?", ans: R(T[2]),
+      why: "The legs are " + T[0] + " and " + T[1] + ", so the distance is " + T[2] + "."};
+  });
+
+  // ----- Counting, probability and statistics -----
+  add("count", function(){ // pairs / handshakes / committees of 2
+    var n = ri(5, 12), c = n * (n - 1) / 2;
+    return {q: pick([n + " people each shake hands once with everyone else. How many handshakes are there?", "How many ways can you choose 2 students from a group of " + n + "?"]), ans: R(c),
+      why: n + " × " + (n - 1) + " ÷ 2 = " + c + "."};
+  });
+  add("count", function(){ // choose 3
+    var n = ri(5, 7), c = n * (n - 1) * (n - 2) / 6;
+    return {q: "How many ways can you choose 3 toppings from " + n + " choices?", ans: R(c), why: n + " × " + (n - 1) + " × " + (n - 2) + " ÷ 6 = " + c + "."};
+  });
+  add("count", function(){ // arrangements and ordered picks
+    if (Math.random() < 0.5){ var n = ri(3, 5), f = [1, 1, 2, 6, 24, 120][n];
+      return {q: "How many ways can " + n + " different books be arranged on a shelf?", ans: R(f), why: n + "! = " + f + "."}; }
+    var m = ri(5, 10);
+    return {q: "A club of " + m + " picks a president and a vice president. How many ways can it do this?", ans: R(m * (m - 1)), why: m + " × " + (m - 1) + " = " + (m * (m - 1)) + "."};
+  });
+  add("count", function(){ // outfits
+    var a = ri(2, 6), b = ri(2, 5), c = ri(2, 4);
+    return {q: "You have " + a + " shirts, " + b + " pairs of pants and " + c + " pairs of shoes. How many outfits can you make?", ans: R(a * b * c), why: a + " × " + b + " × " + c + " = " + (a * b * c) + "."};
+  });
+  add("count", function(){ // two dice sum
+    var s = ri(3, 11), w = 6 - Math.abs(s - 7), r = R(w, 36);
+    return {q: "Two standard dice are rolled. What is the probability that the sum is " + s + "? Give a fraction.", ans: r,
+      why: "There are " + w + " ways out of 36: " + fr(w, 36) + (r[1] !== 36 ? " = " + fs(r) : "") + "."};
+  });
+  add("count", function(){ // bag of marbles
+    var r = ri(2, 8), b = ri(2, 8), g = ri(1, 6), T = r + b + g, c = pick([["red", r], ["blue", b], ["green", g]]), p = R(c[1], T);
+    return {q: "A bag has " + r + " red, " + b + " blue and " + g + " green marbles. What is the probability of drawing a " + c[0] + " one? Give a fraction.", ans: p,
+      why: c[1] + " " + c[0] + " out of " + T + " marbles: " + fr(c[1], T) + (p[1] !== T ? " = " + fs(p) : "") + "."};
+  });
+  add("count", function(){ // coins
+    var n = ri(2, 4);
+    if (Math.random() < 0.5) return {q: n + " coins are flipped. What is the probability they all land heads? Give a fraction.", ans: R(1, Math.pow(2, n)), why: "(1/2) multiplied " + n + " times = 1/" + Math.pow(2, n) + "."};
+    if (Math.random() < 0.5) return {q: n + " coins are flipped. What is the probability of at least one head? Give a fraction.", ans: R(Math.pow(2, n) - 1, Math.pow(2, n)), why: "Only all tails misses, which is 1/" + Math.pow(2, n) + ", so the answer is " + (Math.pow(2, n) - 1) + "/" + Math.pow(2, n) + "."};
+    var h = pick([1, 2]);
+    return {q: "3 coins are flipped. What is the probability of exactly " + h + " head" + (h > 1 ? "s" : "") + "? Give a fraction.", ans: R(3, 8), why: (h === 2 ? "HHT, HTH and THH" : "HTT, THT and TTH") + ": 3 of the 8 outcomes."};
+  });
+  add("count", function(){ // mean / missing score
+    if (Math.random() < 0.5){
+      var n = 5, xs = [], s; do { xs = []; for (var i = 0; i < n; i++) xs.push(ri(2, 20)); s = xs.reduce(function(a, b){ return a + b; }, 0); } while (s % n);
+      return {q: "What is the mean of " + xs.join(", ") + "?", ans: R(s / n), why: "The sum is " + s + ", and " + s + " ÷ " + n + " = " + (s / n) + "."};
+    }
+    var avg = pick([80, 85, 90]), a = ri(avg - 10, avg + 8), b = ri(avg - 10, avg + 8), need = 3 * avg - a - b;
+    if (need > 100) return GEN.count[7]();
+    return {q: "Your first two test scores are " + a + " and " + b + ". What do you need on the third test to average " + avg + "?", ans: R(need),
+      why: "You need " + avg + " × 3 = " + (3 * avg) + " points in all, and " + (3 * avg) + " − " + a + " − " + b + " = " + need + "."};
+  });
+  add("count", function(){ // median and range
+    var xs = [], n = pick([5, 7]); for (var i = 0; i < n; i++) xs.push(ri(1, 30));
+    var sorted = xs.slice().sort(function(a, b){ return a - b; });
+    if (Math.random() < 0.5) return {q: "What is the median of " + xs.join(", ") + "?", ans: R(sorted[(n - 1) / 2]), why: "In order: " + sorted.join(", ") + ". The middle number is " + sorted[(n - 1) / 2] + "."};
+    return {q: "What is the range of " + xs.join(", ") + "?", ans: R(sorted[n - 1] - sorted[0]), why: sorted[n - 1] + " − " + sorted[0] + " = " + (sorted[n - 1] - sorted[0]) + "."};
+  });
+  add("count", function(){ // single die
+    var t = ri(0, 2);
+    if (t === 0) return {q: "A standard die is rolled. What is the probability of rolling a prime number? Give a fraction.", ans: R(1, 2), why: "2, 3 and 5 are prime: 3 of 6 = 1/2."};
+    var k = ri(1, 4), r = R(6 - k, 6);
+    return {q: "A standard die is rolled. What is the probability of rolling a number greater than " + k + "? Give a fraction.", ans: r, why: (6 - k) + " of the 6 numbers: " + fr(6 - k, 6) + (r[1] !== 6 ? " = " + fs(r) : "") + "."};
+  });
+
+  // ----- Algebra and rates -----
+  add("alg", function(){ // one-step and two-step equations
+    var a = ri(2, 9), x = ri(-9, 12), b = ri(-20, 20), c = a * x + b;
+    if (b === 0) b = 5, c = a * x + 5;
+    return {q: "Solve for x: " + a + "x " + (b < 0 ? "− " + (-b) : "+ " + b) + " = " + neg(c), ans: R(x),
+      why: (b < 0 ? "Add " + (-b) : "Subtract " + b) + ": " + a + "x = " + neg(c - b) + ". Divide by " + a + ": x = " + neg(x) + "."};
+  });
+  add("alg", function(){ // intercepts of ax + by = c
+    var a = ri(2, 6), b = ri(2, 6), k = lcm(a, b) * ri(1, 3), yInt = Math.random() < 0.5;
+    return {q: "What is the " + (yInt ? "y" : "x") + "-intercept of the line " + a + "x + " + b + "y = " + k + "? Give the " + (yInt ? "y" : "x") + "-value.", ans: R(yInt ? k / b : k / a),
+      why: "Set " + (yInt ? "x" : "y") + " = 0: " + (yInt ? b + "y" : a + "x") + " = " + k + ", so " + (yInt ? "y" : "x") + " = " + (yInt ? k / b : k / a) + "."};
+  });
+  add("alg", function(){ // slope through two points
+    var x1 = ri(-5, 5), y1 = ri(-5, 5), dx = pick([1, 2, 3, 4, -2]), dy = ri(-8, 8), r = R(dy, dx);
+    if (dy === 0) dy = 3, r = R(dy, dx);
+    return {q: "What is the slope of the line through (" + neg(x1) + ", " + neg(y1) + ") and (" + neg(x1 + dx) + ", " + neg(y1 + dy) + ")?", ans: r,
+      why: "Rise over run: " + neg(dy) + " ÷ " + neg(dx) + " = " + fs(r) + "."};
+  });
+  add("alg", function(){ // evaluate an expression
+    var a = ri(2, 5), b = ri(1, 9), x = ri(-4, 5), v = a * x * x - b * x;
+    if (x === 0) x = 3, v = a * 9 - b * 3;
+    return {q: "What is " + a + "x² − " + b + "x when x = " + neg(x) + "?", ans: R(v),
+      why: a + " × " + (x * x) + " − " + b + " × " + (x < 0 ? "(" + neg(x) + ")" : x) + " = " + neg(a * x * x) + " − " + neg(b * x) + " = " + neg(v) + "."};
+  });
+  add("alg", function(){ // arithmetic sequence
+    var a = ri(1, 12), d = ri(2, 9), n = pick([10, 15, 20, 21, 25, 30, 31, 50]), v = a + (n - 1) * d;
+    var seq = [a, a + d, a + 2 * d, a + 3 * d].join(", ");
+    return {q: "What is the " + n + "th term of the sequence " + seq + ", …?", ans: R(v),
+      why: "Start at " + a + " and add " + d + " a total of " + (n - 1) + " times: " + a + " + " + (n - 1) + " × " + d + " = " + v + "."};
+  });
+  add("alg", function(){ // consecutive integers
+    var m = ri(8, 40), S = 3 * m;
+    if (Math.random() < 0.5) return {q: "The sum of three consecutive integers is " + S + ". What is the largest of them?", ans: R(m + 1), why: "The middle one is " + S + " ÷ 3 = " + m + ", so they are " + (m - 1) + ", " + m + ", " + (m + 1) + "."};
+    var e = 2 * ri(5, 20), T = 3 * e;
+    return {q: "The sum of three consecutive even integers is " + T + ". What is the smallest of them?", ans: R(e - 2), why: "The middle one is " + T + " ÷ 3 = " + e + ", so they are " + (e - 2) + ", " + e + ", " + (e + 2) + "."};
+  });
+  add("alg", function(){ // distance, rate, time
+    var t = pick([[1, 30, 3, 2], [2, 30, 5, 2], [1, 20, 4, 3], [2, 15, 9, 4], [1, 45, 7, 4], [3, 30, 7, 2], [1, 40, 5, 3]]); // hours, minutes, fraction num/den
+    var s = t[3] * ri(5, 20), d = s * t[2] / t[3];
+    return {q: "A car travels " + s + " miles per hour for " + t[0] + " hour" + (t[0] > 1 ? "s" : "") + " and " + t[1] + " minutes. How many miles does it go?", ans: R(d), unit: "miles",
+      why: t[0] + " hour" + (t[0] > 1 ? "s " : " ") + t[1] + " minutes is " + fr(t[2], t[3]) + " hours, and " + s + " × " + fr(t[2], t[3]) + " = " + d + "."};
+  });
+  add("alg", function(){ // minutes between times
+    var h1 = ri(7, 10), m1 = 5 * ri(0, 11), len = 5 * ri(10, 40), end = h1 * 60 + m1 + len, h2 = Math.floor(end / 60), m2 = end % 60;
+    function tm(h, m){ return (h > 12 ? h - 12 : h) + ":" + String(m).padStart(2, "0") + (h >= 12 ? " p.m." : " a.m."); }
+    return {q: "How many minutes are there from " + tm(h1, m1) + " to " + tm(h2, m2) + "?", ans: R(len), unit: "minutes",
+      why: "From " + tm(h1, m1) + " to " + tm(h2, m2) + " is " + Math.floor(len / 60) + " hour" + (Math.floor(len / 60) === 1 ? "" : "s") + " and " + (len % 60) + " minutes = " + len + " minutes."};
+  });
+  add("alg", function(){ // unit conversion
+    var U = pick([["yards", "feet", 3, ri(4, 20)], ["feet", "inches", 12, ri(2, 9)], ["hours", "minutes", 60, ri(2, 9)], ["gallons", "quarts", 4, ri(3, 15)],
+      ["pounds", "ounces", 16, ri(2, 6)], ["kilometers", "meters", 1000, ri(2, 9)], ["minutes", "seconds", 60, ri(3, 12)], ["days", "hours", 24, ri(2, 7)]]);
+    return {q: "How many " + U[1] + " are in " + U[3] + " " + U[0] + "?", ans: R(U[2] * U[3]), unit: U[1], why: U[3] + " × " + U[2] + " = " + (U[2] * U[3]) + "."};
+  });
+  add("alg", function(){ // system of two equations
+    var x = ri(3, 15), y = ri(1, x - 1), ask = Math.random() < 0.5 ? "x" : "y";
+    return {q: "If x + y = " + (x + y) + " and x − y = " + (x - y) + ", what is " + ask + "?", ans: R(ask === "x" ? x : y),
+      why: "Add the equations: 2x = " + (2 * x) + ", so x = " + x + " and y = " + (x + y) + " − " + x + " = " + y + "."};
+  });
+  add("alg", function(){ // absolute value
+    var a = ri(2, 15), b = ri(5, 20), c = ri(-12, -2), v = Math.abs(a - b) - Math.abs(c);
+    return {q: "Evaluate: |" + a + " − " + b + "| − |" + neg(c) + "|", ans: R(v), why: "|" + neg(a - b) + "| = " + Math.abs(a - b) + " and |" + neg(c) + "| = " + (-c) + ", so " + Math.abs(a - b) + " − " + (-c) + " = " + neg(v) + "."};
+  });
+
+  var TOPIC_NAMES = {mixed: "Mixed", num: "Number", frac: "Fractions & %", geo: "Geometry", count: "Counting & stats", alg: "Algebra & rates"};
+  var TOPICS = ["num", "frac", "geo", "count", "alg"];
+  // a shuffled deck of generators so every type shows up before any repeats
+  var deck = [];
+  function draw(){
+    if (!deck.length){
+      var ts = topic === "mixed" ? TOPICS : [topic];
+      ts.forEach(function(t){ GEN[t].forEach(function(f){ deck.push([t, f]); }); });
+      for (var i = deck.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp; }
+    }
+    var g = deck.pop(), p = g[1]();
+    p.topic = g[0];
+    return p;
+  }
+
+  // ----- answer parsing: whole numbers, negatives, decimals and fractions -----
+  function parse(t){
+    t = t.replace(/−/g, "-");
+    var m;
+    if ((m = /^(-?)(\d+)\/(\d+)$/.exec(t))){ if (+m[3] === 0) return null; return R((m[1] ? -1 : 1) * +m[2], +m[3]); }
+    if ((m = /^(-?)(\d*)\.?(\d*)$/.exec(t)) && (m[2] || m[3])){
+      var dec = m[3] || "", den = Math.pow(10, dec.length);
+      return R((m[1] ? -1 : 1) * (+(m[2] || 0) * den + +(dec || 0)), den);
+    }
+    return null;
+  }
+  function same(a, b){ return a[0] * b[1] === b[0] * a[1]; }
+  function ansText(p){ return p.money ? "$" + (p.ans[0] / p.ans[1]).toFixed(2) : (p.pre || "") + fs(p.ans) + (p.unit ? (p.unit === "%" || p.unit === "π" ? "" : " ") + p.unit : ""); }
+
+  // ===================== game =====================
+  var QN = 10, topic = "mixed", fmt = "race", state = "ready";
+  var cur = null, typed = "", correct = 0, attempted = 0, misses = [], startedAt = 0, overAt = 0, raf = 0;
+  var $ = function(id){ return document.getElementById(id); };
+  var els = {time: $("time"), tlbl: $("tlbl"), right: $("right"), tried: $("tried"), fill: $("timefill"),
+    ready: $("readyView"), play: $("playView"), over: $("overView"), pTopic: $("pTopic"), pQ: $("pQ"), pPre: $("pPre"), pBox: $("pBox"), pUnit: $("pUnit"), pFmt: $("pFmt"),
+    last: $("lastLine"), fRight: $("fRight"), fTried: $("fTried"), best: $("bestLine"), lbReady: $("lbReady"), lbOver: $("lbOver"), classBoard: $("classBoard"),
+    missWrap: $("missWrap"), missList: $("missList"), clean: $("cleanLine"), pad: $("pad")};
+
+  function race(){ return fmt === "race"; }
+  function rawSecs(){ return Math.max(1, Math.round(((overAt || performance.now()) - startedAt) / 1000)); }
+  function fmtTime(sec){ sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  // ----- personal bests (this device, race only) -----
+  function lbKey(){ return "qbmath:race:" + topic; }
+  function lbLabel(){ return "race to 10"; }
+  function lbGet(){ try { var a = JSON.parse(localStorage.getItem(lbKey()) || "[]"); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function lbSet(a){ try { localStorage.setItem(lbKey(), JSON.stringify(a)); } catch(e){} }
+  function lbCmp(x, y){ return ((y.c || 0) - (x.c || 0)) || (x.s - y.s) || (x.t - y.t); }
+  function lbDate(t){ try { return new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"}); } catch(e){ return ""; } }
+  function renderLB(box, hi){
+    if (box === els.lbReady) startBoard();
+    if (!race()){ box.innerHTML = "<p class=\"lb-note\">Practice: " + QN + " problems at your own pace. Best scores are kept for the race.</p>"; return; }
+    var l = lbGet(), h = "<h3>Your best scores · " + esc(lbLabel()) + "</h3>";
+    if (!l.length) h += "<p class=\"lb-note\">No scores yet. Play a round to set one.</p>";
+    else h += "<ol>" + l.map(function(r, i){
+      return "<li" + (i === hi ? " class=\"me\"" : "") + "><span class=\"lb-n\">" + lbDate(r.t) + "</span><span class=\"lb-s\">" + (r.c || 0) + "/" + QN + " <small>in " + fmtTime(r.s) + "</small></span></li>";
+    }).join("") + "</ol><button type=\"button\" class=\"lb-clear\">Clear my scores</button>";
+    box.innerHTML = h;
+    var c = box.querySelector(".lb-clear");
+    if (c) c.addEventListener("click", function(){
+      if (c.getAttribute("data-armed")){ lbSet([]); renderLB(els.lbReady, -1); renderLB(els.lbOver, -1); }
+      else { c.setAttribute("data-armed", "1"); c.textContent = "Click again to clear"; }
+    });
+  }
+
+  // ----- class leaderboard (Google Sheet via scores-config.js) -----
+  var GAME_ID = "qb-math";
+  var SCORE_URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
+  function setting(){ return "time-" + topic + ":" + QN; }
+  function cbName(){ try { return localStorage.getItem("trivia:name") || ""; } catch(e){ return ""; } }
+  function cbSaveName(n){ try { localStorage.setItem("trivia:name", n); } catch(e){} }
+  function cbCall(params){
+    var q = Object.keys(params).map(function(k){ return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
+    return fetch(SCORE_URL + "?" + q).then(function(r){ return r.json(); });
+  }
+  function norm(n){ return String(n).toLowerCase().replace(/\s+/g, " ").trim(); }
+  function raceText(r){ return (r.right == null ? "" : r.right + "/" + QN + " ") + "<small>in " + fmtTime(r.score) + "</small>"; }
+  var startReq = 0;
+  function startBoard(){
+    var box = $("cbStart");
+    if (!SCORE_URL || !race()){ box.hidden = true; return; }
+    var my = ++startReq, me = norm(cbName());
+    cbCall({action: "top", sheet: "math", game: GAME_ID, setting: setting()}).then(function(d){
+      if (my !== startReq) return;
+      if (!d || !d.ok){ box.hidden = true; return; }
+      box.hidden = false;
+      if (!d.top.length){ box.innerHTML = "<h3>Class top 5</h3><p class=\"lb-note\">No class scores yet. Be the first!</p>"; return; }
+      box.innerHTML = "<h3>Class top 5</h3><ol>" + d.top.slice(0, 5).map(function(r){
+        return "<li" + (me && norm(r.name) === me ? " class=\"me\"" : "") + "><span class=\"n\">" + esc(r.name) + "</span><span class=\"s\">" + raceText(r) + "</span></li>";
+      }).join("") + "</ol>";
+    }).catch(function(){ box.hidden = true; });
+  }
+  function nameChanger(msg, name){
+    var wrap = document.createElement("div"); wrap.className = "cb-who";
+    wrap.innerHTML = "Posted as <b></b> · <button type=\"button\" class=\"cb-tbtn\">Change name</button>";
+    wrap.querySelector("b").textContent = name;
+    msg.parentNode.insertBefore(wrap, msg.nextSibling);
+    wrap.querySelector("button").addEventListener("click", function(){
+      wrap.innerHTML = "<div class=\"save-row\"><input type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\">Save</button></div>";
+      var inp = wrap.querySelector("input"), b = wrap.querySelector("button");
+      inp.value = name; inp.focus(); inp.select();
+      function save(){
+        var n = inp.value.trim().slice(0, 15);
+        try { if (n) localStorage.setItem("trivia:name", n); else localStorage.removeItem("trivia:name"); } catch(e){}
+        wrap.innerHTML = n ? "Next round will post as <b></b>." : "Name cleared. You’ll be asked for a name next time.";
+        if (n) wrap.querySelector("b").textContent = n;
+      }
+      b.addEventListener("click", save);
+      inp.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); save(); } });
+    });
+  }
+  function classBoard(){
+    var box = els.classBoard;
+    if (!SCORE_URL || !race()){ box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    var st = setting(), round = {score: rawSecs(), right: correct, wrong: attempted - correct}, posted = false;
+    box.innerHTML = "<h3>Class top 5 · " + esc(lbLabel()) + "</h3>" +
+      (correct > 0 ? "<div class=\"save-row\"><input id=\"cbName\" type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\" id=\"cbPost\">Post score</button></div>" +
+        "<p class=\"cb-note\">Anyone with the game link can see names on this list.</p>" : "") +
+      "<div class=\"cb-msg\" id=\"cbMsg\"></div><div class=\"cb-list\"><p class=\"lb-note\">Loading the class list…</p></div>";
+    var list = box.querySelector(".cb-list"), msg = box.querySelector("#cbMsg");
+    var cbData = null, cbMine = null, cbAll = false;
+    function cbRender(){
+      show(cbData ? (cbAll && cbData.topAll ? cbData.topAll : cbData.top).slice(0, 5) : null, cbMine);
+      if (cbData && cbData.teachers > 0){
+        var p = document.createElement("p"); p.className = "cb-toggle";
+        p.innerHTML = "<button type=\"button\" class=\"cb-tbtn\">" + (cbAll ? "Hide teacher scores" : "Show teacher scores") + "</button>";
+        list.appendChild(p);
+        p.firstChild.addEventListener("click", function(){ cbAll = !cbAll; cbRender(); });
+      }
+    }
+    function show(top, myId){
+      if (!top){ list.innerHTML = "<p class=\"lb-note\">Couldn’t reach the class leaderboard right now.</p>"; return; }
+      if (!top.length){ list.innerHTML = "<p class=\"lb-note\">No class scores yet. Post yours to be first!</p>"; return; }
+      list.innerHTML = "<ol>" + top.map(function(r){
+        return "<li" + (myId && r.id === myId ? " class=\"me\"" : "") + "><span class=\"lb-n\">" + esc(r.name) + "</span><span class=\"lb-s\">" + raceText(r) + "</span></li>";
+      }).join("") + "</ol>";
+    }
+    cbCall({action: "top", sheet: "math", game: GAME_ID, setting: st})
+      .then(function(d){ if (posted) return; cbData = d && d.ok ? d : null; cbRender(); })
+      .catch(function(){ show(null); });
+    var input = box.querySelector("#cbName"), btn = box.querySelector("#cbPost");
+    if (!input) return;
+    input.value = cbName();
+    function post(){
+      if (posted) return;
+      var name = input.value.trim();
+      if (!name){ input.focus(); return; }
+      btn.disabled = true; msg.className = "cb-msg"; msg.textContent = "Posting…";
+      cbCall({action: "add", sheet: "math", game: GAME_ID, setting: st, name: name, score: round.score, right: round.right, wrong: round.wrong})
+        .then(function(d){
+          if (d && d.ok){
+            posted = true; cbSaveName(name);
+            box.querySelector(".save-row").remove(); box.querySelector(".cb-note").remove();
+            msg.className = "cb-msg okm"; msg.textContent = d.rank > 0 ? "Posted! You’re #" + d.rank + " in the class." : "Posted!"; nameChanger(msg, name);
+            cbData = d; cbMine = d.id; cbRender();
+          } else { btn.disabled = false; msg.className = "cb-msg err"; msg.textContent = (d && d.error) || "That didn’t work. Try again."; }
+        })
+        .catch(function(){ btn.disabled = false; msg.className = "cb-msg err"; msg.textContent = "Couldn’t reach the class leaderboard. Try again."; });
+    }
+    btn.addEventListener("click", post);
+    input.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); post(); } });
+    if (input.value.trim()) post(); // auto-submit with the saved name
+  }
+
+  // ----- screens -----
+  function show(which){
+    els.ready.hidden = which !== "ready"; els.play.hidden = which !== "play"; els.over.hidden = which !== "over";
+    els.pad.classList.toggle("on", which === "play");
+    document.body.classList.toggle("playing", which === "play");
+    document.querySelectorAll(".seg-btns button").forEach(function(b){ b.disabled = which === "play"; });
+  }
+  function updateStats(){
+    els.right.textContent = correct;
+    els.tried.textContent = attempted ? "right · " + (attempted - correct) + " wrong" : "right";
+    els.fill.style.transform = "scaleX(" + Math.min(1, attempted / QN) + ")";
+    if (!race()){ els.time.textContent = Math.min(attempted + 1, QN) + "/" + QN; els.tlbl.textContent = "problem"; }
+    else els.tlbl.textContent = "time · problem " + Math.min(attempted + 1, QN) + " of " + QN;
+  }
+  function tick(){
+    if (state !== "playing" || !race()) return;
+    els.time.textContent = fmtTime((performance.now() - startedAt) / 1000);
+    raf = requestAnimationFrame(tick);
+  }
+  function renderProblem(){
+    els.pTopic.textContent = TOPIC_NAMES[cur.topic];
+    els.pQ.innerHTML = cur.q;
+    els.pPre.textContent = cur.pre || "";
+    els.pUnit.textContent = cur.unit || "";
+    els.pBox.textContent = typed;
+    els.pFmt.textContent = /fraction/i.test(cur.q) ? "Type a fraction like 3/8." : cur.money ? "Type dollars and cents, like 21.60." : cur.unit === "π" ? "Type just the number in front of π." : "";
+  }
+  function reset(){
+    cancelAnimationFrame(raf);
+    state = "ready"; deck = []; typed = ""; correct = 0; attempted = 0; misses = []; overAt = 0;
+    els.time.textContent = race() ? "0:00" : "1/" + QN; updateStats(); show("ready"); renderLB(els.lbReady, -1);
+  }
+  function start(){
+    reset();
+    state = "playing"; startedAt = performance.now(); overAt = 0;
+    cur = draw(); els.last.textContent = ""; els.last.className = "last";
+    show("play"); renderProblem(); updateStats();
+    if (race()) raf = requestAnimationFrame(tick);
+  }
+  function submit(){
+    if (state !== "playing" || !typed) return;
+    var v = parse(typed);
+    if (!v) return; // not a number yet
+    var ok = same(v, cur.ans);
+    attempted++;
+    if (ok){ correct++; els.last.className = "last good"; els.last.textContent = "✓ " + ansText(cur); }
+    else {
+      misses.push({q: cur.q, ans: ansText(cur), given: typed.replace(/-/g, "−"), why: cur.why});
+      els.last.className = "last bad"; els.last.innerHTML = "✗ The answer was <b>" + esc(ansText(cur)) + "</b>";
+    }
+    typed = ""; updateStats();
+    if (attempted >= QN){ finish(); return; }
+    cur = draw(); renderProblem();
+  }
+  function key(d){
+    if (state !== "playing") return;
+    if (d === "-") d = "−";
+    if (d === "−" && typed) return;          // minus only at the start
+    if (d === "/" && (!/\d$/.test(typed) || /[\/.]/.test(typed))) return;
+    if (d === "." && (/[\/.]/.test(typed))) return;
+    if (typed.length >= 9) return;
+    typed += d; els.pBox.textContent = typed;
+  }
+  function back(){ if (state === "playing" && typed){ typed = typed.slice(0, -1); els.pBox.textContent = typed; } }
+  function finish(){
+    state = "over"; overAt = performance.now(); cancelAnimationFrame(raf);
+    var secs = rawSecs();
+    if (race()) els.time.textContent = fmtTime(secs);
+    els.fRight.textContent = correct + "/" + QN;
+    els.fTried.textContent = "right · " + fmtTime(secs);
+    $("overTitle").textContent = "Done!";
+    els.best.className = ""; els.best.textContent = correct + " of " + QN + " right in " + fmtTime(secs) + ".";
+    classBoard();
+    var hi = -1;
+    if (race() && correct > 0){
+      var entry = {s: secs, c: correct, a: attempted, t: Date.now()}, l = lbGet();
+      if (l.length < 10 || lbCmp(entry, l[l.length - 1]) < 0){
+        l.push(entry); l.sort(lbCmp); l = l.slice(0, 10); lbSet(l); hi = l.indexOf(entry);
+        els.best.textContent += hi === 0 ? " New personal best!" : " That’s #" + (hi + 1) + " on your list.";
+        els.best.className = "new";
+      }
+    }
+    renderLB(els.lbOver, hi);
+    els.missList.innerHTML = misses.map(function(m){
+      return "<li><div class=\"mq\">" + m.q + "</div><div class=\"ma\"><s>" + esc(m.given) + "</s> → <b>" + esc(m.ans) + "</b></div><div class=\"mw\">" + esc(m.why) + "</div></li>";
+    }).join("");
+    els.missWrap.hidden = !misses.length;
+    els.clean.hidden = !!misses.length;
+    show("over");
+  }
+
+  document.querySelectorAll(".seg-btns").forEach(function(group){
+    group.addEventListener("click", function(e){
+      var btn = e.target.closest("button"); if (!btn || btn.disabled) return;
+      var s = group.getAttribute("data-setting"), v = btn.getAttribute("data-v");
+      if (s === "topic") topic = v; else fmt = v;
+      group.querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      btn.blur(); reset();
+    });
+  });
+  $("startBtn").addEventListener("click", function(e){ e.currentTarget.blur(); start(); });
+  $("againBtn").addEventListener("click", function(e){ e.currentTarget.blur(); start(); });
+  els.pad.addEventListener("pointerdown", function(e){
+    var btn = e.target.closest("button"); if (!btn) return;
+    e.preventDefault();
+    var d = btn.getAttribute("data-d");
+    if (d === "back") back(); else if (d === "enter") submit(); else key(d);
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.target && e.target.tagName === "INPUT") return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (state === "playing"){
+      if (/^[0-9]$/.test(k) || k === "/" || k === "." || k === "-") { e.preventDefault(); key(k); }
+      else if (k === "Backspace") { e.preventDefault(); back(); }
+      else if (k === "Enter") { e.preventDefault(); submit(); }
+      else if (k === "x" || k === "X" || k === "Escape") { e.preventDefault(); reset(); }
+      else if (k === " ") e.preventDefault();
+      return;
+    }
+    if (k === " " || k === "Enter"){ e.preventDefault(); if (state === "over" && performance.now() - overAt < 800) return; start(); }
+    else if (k === "x" || k === "X" || k === "Escape"){ e.preventDefault(); reset(); }
+  });
+
+  // for testing
+  window.QBM = {GEN: GEN, parse: parse, same: same, ansText: ansText, current: function(){ return cur; }};
+  reset();
+})();
+</script>
+<script>if (/claude/.test(location.hostname) || location.protocol === "blob:") document.querySelectorAll("[data-home]").forEach(function(a){ a.hidden = true; });</script>
+</body>
+</html>
