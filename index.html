@@ -130,9 +130,9 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 
   <h2 class="section">Quiz bowl</h2>
   <ul class="games">
-    <li><a class="game" href="qb-math.html">
+    <li><a class="game" href="../trivia/qb-math.html">
       <span class="icon" aria-hidden="true">x=?</span>
-      <span><h2>Quiz Bowl Math</h2><p>Quick computation problems like NAQT tossups: factors, fractions, percents, angles, probability and equations. New numbers every time.</p></span>
+      <span><h2>Quiz Bowl Math</h2><p>Quick computation problems like NAQT math tossups, with new numbers every time. Opens in the trivia games.</p></span>
       <span class="arrow" aria-hidden="true">→</span>
     </a></li>
   </ul>
@@ -144,11 +144,9 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   var URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
   if (!URL) return;
   var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"],
-    "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"],
-    "qb-math.html": ["qb-math", "time-mixed:10"]};
+    "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
   var LOCAL = {"speedcarry.html": ["score", "speedcarry:score:both:60"], "speedmult.html": ["score", "speedmult:score:both:60"],
-    "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"],
-    "qb-math.html": ["race", "qbmath:race:mixed", 10]};
+    "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"]};
   // ----- your personal best (saved on this device) to the right of each champ's score; hidden when you are the champ -----
   function pbNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
   function pbMe(){ try { return pbNorm(localStorage.getItem("trivia:name") || ""); } catch(e){ return ""; } }
@@ -221,12 +219,10 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     fetch(URL + "?action=top&sheet=math&game=" + encodeURIComponent(g[0]) + "&setting=" + encodeURIComponent(g[1]))
       .then(function(r){ return r.json(); }).then(function(d){
         if (!d || !d.ok){ p.remove(); return; }
-        var race = /^time-/.test(g[1]);
-        if (!race) addBoard(d); // speed points count only the 1-minute speed games
+        addBoard(d);
         if (!d.top.length){ p.textContent = "🏆 No champ yet"; pbTail(p, spec); return; }
         var r = leaderOf(d.top);
-        var sc = race ? (r.right == null ? "" : r.right + "/10 ") + "in " + Math.floor(r.score / 60) + ":" + String(r.score % 60).padStart(2, "0") : esc(r.score) + " pts";
-        p.innerHTML = "🏆 Champ: <b>" + esc(r.name) + "</b> · " + sc;
+        p.innerHTML = "🏆 Champ: <b>" + esc(r.name) + "</b> · " + esc(r.score) + " pts";
         pbTail(p, spec, r.name);
       }).catch(function(){ p.remove(); })
       .then(function(){ if (--pending === 0) showPoints(); });
