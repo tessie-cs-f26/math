@@ -136,6 +136,27 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   if (!URL) return;
   var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"],
     "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
+  var LOCAL = {"speedcarry.html": ["score", "speedcarry:score:both:60"], "speedmult.html": ["score", "speedmult:score:both:60"],
+    "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"]};
+  // ----- your personal best (saved on this device) to the right of each champ's score; hidden when you are the champ -----
+  function pbNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
+  function pbMe(){ try { return pbNorm(localStorage.getItem("trivia:name") || ""); } catch(e){ return ""; } }
+  function pbList(key){ try { var a = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+  function pbTime(s){ s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function pbText(spec){
+    if (!spec) return "";
+    var l = pbList(spec[1]).filter(function(r){ return r && typeof r.s === "number"; }), kind = spec[0];
+    if (!l.length) return "";
+    if (kind === "race"){ l.sort(function(x, y){ return ((y.c || 0) - (x.c || 0)) || (x.s - y.s); }); return (l[0].c || 0) + "/" + spec[2] + " in " + pbTime(l[0].s); }
+    if (kind === "points"){ l.sort(function(x, y){ return ((y.p || 0) - (x.p || 0)) || (x.s - y.s); }); return (l[0].p || 0) + " pts"; }
+    l.sort(function(x, y){ return y.s - x.s; });
+    if (kind === "of") return l[0].s + "/" + spec[2];
+    return (l[0].s < 0 ? "−" + (-l[0].s) : l[0].s) + " pts";
+  }
+  function pbTail(p, spec, champName){
+    var t = pbText(spec); if (!t || (champName && pbNorm(champName) === pbMe())) return;
+    var s = document.createElement("span"); s.className = "pb"; s.innerHTML = " · ⭐ Your best: <b>" + t + "</b>"; p.appendChild(s);
+  }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
   function norm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
   var me = ""; try { me = norm(localStorage.getItem("trivia:name") || ""); } catch(e){}
@@ -184,14 +205,16 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     var g = GAMES[a.getAttribute("href")]; if (!g) return;
     var textBox = a.querySelector("span:not(.icon):not(.arrow)"); if (!textBox) return;
     var p = document.createElement("p"); p.className = "champ"; textBox.appendChild(p);
+    var spec = LOCAL[a.getAttribute("href")];
     pending++;
     fetch(URL + "?action=top&sheet=math&game=" + encodeURIComponent(g[0]) + "&setting=" + encodeURIComponent(g[1]))
       .then(function(r){ return r.json(); }).then(function(d){
         if (!d || !d.ok){ p.remove(); return; }
         addBoard(d);
-        if (!d.top.length){ p.textContent = "🏆 No champ yet"; return; }
+        if (!d.top.length){ p.textContent = "🏆 No champ yet"; pbTail(p, spec); return; }
         var r = leaderOf(d.top);
         p.innerHTML = "🏆 Champ: <b>" + esc(r.name) + "</b> · " + esc(r.score) + " pts";
+        pbTail(p, spec, r.name);
       }).catch(function(){ p.remove(); })
       .then(function(){ if (--pending === 0) showPoints(); });
   });
