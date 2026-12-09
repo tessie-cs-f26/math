@@ -409,20 +409,38 @@ function plusOne(text, el){
     return fetch(SCORE_URL + "?" + q).then(function(r){ return r.json(); });
   }
   // After posting: show who it was posted as, with a way to change the saved name for the next round
-  function nameChanger(msg, name){
+  // After posting: "Posted as X · Change name". Changing the name renames the score that was just posted
+  // (for when a student plays on a computer that has someone else's name saved), and is used for later rounds too.
+  function nameChanger(msg, name, posted, onRenamed){
     var wrap = document.createElement("div"); wrap.className = "cb-who";
     wrap.innerHTML = "Posted as <b></b> · <button type=\"button\" class=\"cb-tbtn\">Change name</button>";
     wrap.querySelector("b").textContent = name;
     msg.parentNode.insertBefore(wrap, msg.nextSibling);
     wrap.querySelector("button").addEventListener("click", function(){
-      wrap.innerHTML = "<div class=\"save-row\"><input type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\">Save</button></div>";
-      var inp = wrap.querySelector("input"), b = wrap.querySelector("button");
+      wrap.innerHTML = "<div class=\"save-row\"><input type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\">Save</button></div><p class=\"cb-note\"></p>";
+      var inp = wrap.querySelector("input"), b = wrap.querySelector("button"), note = wrap.querySelector(".cb-note");
       inp.value = name; inp.focus(); inp.select();
+      function remember(n){ try { if (n) localStorage.setItem("trivia:name", n); else localStorage.removeItem("trivia:name"); } catch(e){} }
       function save(){
         var n = inp.value.trim().slice(0, 15);
-        try { if (n) localStorage.setItem("trivia:name", n); else localStorage.removeItem("trivia:name"); } catch(e){}
-        wrap.innerHTML = n ? "Next round will post as <b></b>." : "Name cleared. You’ll be asked for a name next time.";
-        if (n) wrap.querySelector("b").textContent = n;
+        var canRename = n && n !== name && posted && posted.posted && posted.key;
+        if (!canRename){
+          remember(n);
+          wrap.innerHTML = n ? "Next round will post as <b></b>." : "Name cleared. You’ll be asked for a name next time.";
+          if (n) wrap.querySelector("b").textContent = n;
+          return;
+        }
+        b.disabled = true; inp.disabled = true; note.textContent = "Changing the name…";
+        cbCall({action: "rename", sheet: posted.sheet || "", id: posted.posted, key: posted.key, name: n})
+          .then(function(d){
+            if (!d || !d.ok){ b.disabled = false; inp.disabled = false; note.textContent = (d && d.error) || "That didn’t work. Try again."; return; }
+            remember(n);
+            wrap.remove();
+            msg.textContent = d.rank > 0 ? "Changed to " + n + ". You’re #" + d.rank + " in the class." : "Changed to " + n + ".";
+            nameChanger(msg, n, d, onRenamed);
+            if (onRenamed) onRenamed(d);
+          })
+          .catch(function(){ b.disabled = false; inp.disabled = false; note.textContent = "Couldn’t reach the class leaderboard. Try again."; });
       }
       b.addEventListener("click", save);
       inp.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); save(); } });
@@ -472,7 +490,7 @@ function plusOne(text, el){
           if (d && d.ok){
             posted = true; cbSaveName(name);
             box.querySelector(".save-row").remove(); box.querySelector(".cb-note").remove();
-            msg.className = "cb-msg okm"; msg.textContent = d.rank > 0 ? "Posted! You’re #" + d.rank + " in the class." : "Posted!"; nameChanger(msg, name);
+            msg.className = "cb-msg okm"; msg.textContent = d.rank > 0 ? "Posted! You’re #" + d.rank + " in the class." : "Posted!"; nameChanger(msg, name, d, function(r){ cbData = r; cbMine = r.id; cbRender(); });
             cbData = d; cbMine = d.id; cbRender();
           } else {
             btn.disabled = false; msg.className = "cb-msg err"; msg.textContent = (d && d.error) || "That didn’t work. Try again.";
