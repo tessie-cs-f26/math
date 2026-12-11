@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit 3 Review: Boss Rush</title>
+<style>
+  :root{
+    --ink:#1c2b3a;
+    --sub:#5b6b7a;
+    --bg:#f5f3ee;
+    --card:#ffffff;
+    --green:#1e7a3c;
+    --green-dark:#14532d;
+    --red:#b3261e;
+    --red-dark:#7a1a14;
+    --accent:#2f7bb3;
+    --gold:#c8962c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Trebuchet MS', 'Segoe UI', Arial, sans-serif;
+    background:
+      repeating-linear-gradient(60deg, rgba(30,122,60,0.05) 0px, rgba(30,122,60,0.05) 2px, transparent 2px, transparent 40px),
+      repeating-linear-gradient(-60deg, rgba(47,123,179,0.05) 0px, rgba(47,123,179,0.05) 2px, transparent 2px, transparent 40px),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+  #app{
+    width:100%;
+    max-width:640px;
+  }
+  .card{
+    background:var(--card);
+    border-radius:18px;
+    box-shadow:0 10px 30px rgba(28,43,58,0.15);
+    padding:28px 24px;
+  }
+  h1{
+    font-size:clamp(22px,5vw,30px);
+    margin:0 0 6px;
+    color:var(--green-dark);
+  }
+  h2{
+    font-size:clamp(18px,4.5vw,22px);
+    margin:0 0 10px;
+    color:var(--ink);
+  }
+  p{ line-height:1.45; }
+  .muted{ color:var(--sub); font-size:14px; }
+  button{
+    font-family:inherit;
+    font-size:16px;
+    font-weight:700;
+    border:none;
+    border-radius:12px;
+    padding:14px 20px;
+    cursor:pointer;
+    transition:transform .05s ease;
+  }
+  button:active{ transform:scale(0.97); }
+  .btn-primary{
+    background:var(--green);
+    color:#fff;
+    width:100%;
+  }
+  .btn-primary:hover{ background:var(--green-dark); }
+  .btn-secondary{
+    background:#eef1f6;
+    color:var(--ink);
+    width:100%;
+  }
+  .btn-secondary:hover{ background:#dfe5ee; }
+
+  /* ---- start screen ---- */
+  .topics{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin:18px 0 22px;
+  }
+  .topic-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    background:#f8f9fb;
+    border-radius:12px;
+    padding:10px 14px;
+  }
+  .topic-icon{
+    width:40px;height:40px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;color:#fff;flex-shrink:0;
+  }
+  .b1{ background:var(--accent); }
+  .b2{ background:var(--gold); }
+  .b3{ background:var(--red); }
+  .topic-text b{ display:block; font-size:15px; }
+  .topic-text span{ font-size:13px; color:var(--sub); }
+
+  /* ---- hud ---- */
+  #hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .lives{ font-size:20px; letter-spacing:2px; }
+  .score-pill{
+    background:var(--ink);
+    color:#fff;
+    border-radius:999px;
+    padding:6px 14px;
+    font-size:14px;
+    font-weight:700;
+  }
+  .boss-wrap{ margin-bottom:18px; }
+  .boss-name{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+  }
+  .boss-name b{ font-size:17px; }
+  .hp-outer{
+    background:#e4e4e4;
+    border-radius:999px;
+    height:22px;
+    overflow:hidden;
+    border:2px solid #d8d8d8;
+  }
+  .hp-inner{
+    height:100%;
+    border-radius:999px 0 0 999px;
+    transition:width .35s ease;
+  }
+  .hp-b1{ background:linear-gradient(90deg,#4299e1,var(--accent)); }
+  .hp-b2{ background:linear-gradient(90deg,#e9b949,var(--gold)); }
+  .hp-b3{ background:linear-gradient(90deg,#e05c54,var(--red)); }
+
+  /* ---- question ---- */
+  #prompt{
+    font-size:19px;
+    font-weight:700;
+    margin:4px 0 16px;
+    line-height:1.4;
+  }
+  #sub-prompt{
+    font-size:15px;
+    color:var(--sub);
+    margin:-10px 0 16px;
+  }
+  .options{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .opt-btn{
+    background:#eef1f6;
+    color:var(--ink);
+    font-size:16px;
+    padding:14px 10px;
+    border-radius:12px;
+    border:2px solid transparent;
+  }
+  .opt-btn:hover{ background:#dfe5ee; }
+  .opt-btn.correct{ background:#d7f0dd; border-color:var(--green); color:var(--green-dark); }
+  .opt-btn.wrong{ background:#fbdcda; border-color:var(--red); color:var(--red-dark); }
+  .numeric-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .numeric-row input{
+    flex:1;
+    font-size:18px;
+    padding:12px 14px;
+    border-radius:12px;
+    border:2px solid #d8dde4;
+    font-family:inherit;
+  }
+  .numeric-row input:focus{ outline:none; border-color:var(--accent); }
+  .numeric-row button{
+    background:var(--accent);
+    color:#fff;
+    flex-shrink:0;
+  }
+  #feedback{
+    min-height:48px;
+    font-size:15px;
+    border-radius:12px;
+    padding:10px 14px;
+    margin:6px 0 4px;
+    display:none;
+  }
+  #feedback.ok{ display:block; background:#d7f0dd; color:var(--green-dark); }
+  #feedback.bad{ display:block; background:#fbdcda; color:var(--red-dark); }
+  #next-btn{ display:none; }
+
+  /* ---- end screens ---- */
+  .big-emoji{ font-size:54px; text-align:center; margin-bottom:6px; }
+  .center{ text-align:center; }
+  .stat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+    margin:18px 0;
+  }
+  .stat-box{
+    background:#f8f9fb;
+    border-radius:12px;
+    padding:12px 6px;
+    text-align:center;
+  }
+  .stat-box b{ display:block; font-size:22px; color:var(--green-dark); }
+  .stat-box span{ font-size:12px; color:var(--sub); }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- START SCREEN -->
+  <div class="card" id="screen-start">
+    <h1>⚔️ Unit 3 Review: Boss Rush</h1>
+    <p class="muted">Defeat all three bosses by answering review questions correctly. Miss a question and you lose a life &mdash; run out of lives and it's game over.</p>
+    <div class="topics">
+      <div class="topic-row"><div class="topic-icon b1">📈</div><div class="topic-text"><b>Boss 1: The Correlation Serpent</b><span>Module 6 &ndash; correlation, lines of fit, residuals</span></div></div>
+      <div class="topic-row"><div class="topic-icon b2">🧩</div><div class="topic-text"><b>Boss 2: The Sequence Golem</b><span>Module 7 &ndash; arithmetic sequences, recursive &amp; explicit formulas</span></div></div>
+      <div class="topic-row"><div class="topic-icon b3">🐍</div><div class="topic-text"><b>Boss 3: The Piecewise Hydra</b><span>Module 8 &ndash; absolute value &amp; piecewise functions</span></div></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Start Battle</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="card hidden" id="screen-game">
+    <div id="hud">
+      <div class="lives" id="lives-display"></div>
+      <div class="score-pill" id="score-display">Score: 0</div>
+    </div>
+    <div class="boss-wrap">
+      <div class="boss-name"><b id="boss-label"></b><span class="muted" id="boss-hp-text"></span></div>
+      <div class="hp-outer"><div class="hp-inner" id="hp-bar"></div></div>
+    </div>
+
+    <h2 id="boss-title"></h2>
+    <div id="prompt"></div>
+    <div id="sub-prompt"></div>
+
+    <div class="options" id="options-wrap"></div>
+    <div class="numeric-row" id="numeric-wrap">
+      <input type="text" id="numeric-input" inputmode="text" placeholder="Type your answer" />
+      <button onclick="submitNumeric()">Check</button>
+    </div>
+
+    <div id="feedback"></div>
+    <button class="btn-primary" id="next-btn" onclick="nextQuestion()">Next ▶</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div class="card hidden" id="screen-win">
+    <div class="big-emoji">🏆</div>
+    <h1 class="center">Unit 3: Cleared!</h1>
+    <p class="center muted">All three bosses defeated. Nice review run.</p>
+    <div class="stat-grid">
+      <div class="stat-box"><b id="win-score">0</b><span>Score</span></div>
+      <div class="stat-box"><b id="win-accuracy">0%</b><span>Accuracy</span></div>
+      <div class="stat-box"><b id="win-lives">0</b><span>Lives left</span></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Play Again</button>
+  </div>
+
+  <!-- LOSE SCREEN -->
+  <div class="card hidden" id="screen-lose">
+    <div class="big-emoji">💀</div>
+    <h1 class="center">Out of Lives</h1>
+    <p class="center muted" id="lose-text"></p>
+    <div class="stat-grid">
+      <div class="stat-box"><b id="lose-score">0</b><span>Score</span></div>
+      <div class="stat-box"><b id="lose-accuracy">0%</b><span>Accuracy</span></div>
+      <div class="stat-box"><b id="lose-boss">1</b><span>Boss reached</span></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Try Again</button>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   UNIT 3 REVIEW: BOSS RUSH
+   Module 6: Fitting Linear Functions to Data (correlation, line of fit, residuals)
+   Module 7: Discrete Linear Functions (arithmetic sequences, recursive & explicit)
+   Module 8: Piecewise-Defined Functions (abs value, piecewise, inequalities)
+   ========================================================= */
+
+const BOSS_MAX_HP = 100;
+const DAMAGE_PER_CORRECT = 26; // ~4 correct hits to defeat a boss
+const START_LIVES = 3;
+
+let state = null;
+
+function randInt(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+function choice(arr){ return arr[randInt(0, arr.length - 1)]; }
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = randInt(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------------------------------------------------------
+   QUESTION GENERATORS
+   Each generator returns:
+   { prompt, sub (optional), type: 'mc'|'numeric',
+     options (mc only) [{text, correct}],
+     answer (numeric only) - array of acceptable strings,
+     explanation }
+--------------------------------------------------------- */
+
+// ---------- BOSS 1: Correlation Serpent (Module 6) ----------
+const boss1Generators = [
+  // residual calculation
+  function(){
+    const yPred = randInt(10, 60);
+    const diff = choice([-8,-6,-5,-4,-3,-2,2,3,4,5,6,8]);
+    const yObs = yPred + diff;
+    const residual = yObs - yPred;
+    return {
+      type:'numeric',
+      prompt:`A line of fit predicts y&#770; = ${yPred} for a certain x. The actual observed value is y = ${yObs}.`,
+      sub:`What is the residual?`,
+      answer:[String(residual)],
+      explanation:`Residual = y_observed &minus; y_predicted = ${yObs} &minus; ${yPred} = ${residual}.`
+    };
+  },
+  // residual sign / meaning
+  function(){
+    const positive = Math.random() < 0.5;
+    const yPred = randInt(20, 50);
+    const diff = positive ? randInt(2,9) : -randInt(2,9);
+    const yObs = yPred + diff;
+    return {
+      type:'mc',
+      prompt:`A data point has an observed value of ${yObs} and the line of fit predicts ${yPred}.`,
+      sub:`What does the sign of the residual tell you?`,
+      options: shuffle([
+        {text: positive ? 'The point lies above the line of fit' : 'The point lies below the line of fit', correct:true},
+        {text: positive ? 'The point lies below the line of fit' : 'The point lies above the line of fit', correct:false},
+        {text:'The correlation is negative', correct:false},
+        {text:'The point lies exactly on the line', correct:false},
+      ]),
+      explanation:`Residual = observed &minus; predicted = ${yObs} &minus; ${yPred} = ${diff}. A ${positive ? 'positive' : 'negative'} residual means the actual point sits ${positive ? 'above' : 'below'} the line of fit.`
+    };
+  },
+  // describing correlation: strength & direction
+  function(){
+    const scenarios = [
+      {desc:'As the temperature goes up, ice cream sales go up, and the points cluster tightly along a line.', ans:'Strong, positive'},
+      {desc:'As a car gets older, its value goes down, and the points cluster tightly along a line.', ans:'Strong, negative'},
+      {desc:'As study time increases, test scores tend to increase, but the points are scattered pretty loosely around the trend.', ans:'Weak, positive'},
+      {desc:'As the number of absences increases, grades tend to decrease, but the points are scattered pretty loosely around the trend.', ans:'Weak, negative'},
+      {desc:"There's no real pattern between shoe size and quiz score &mdash; the points are scattered all over.", ans:'No correlation'},
+    ];
+    const s = choice(scenarios);
+    const allAnswers = ['Strong, positive','Strong, negative','Weak, positive','Weak, negative','No correlation'];
+    const wrongs = shuffle(allAnswers.filter(a => a !== s.ans)).slice(0,3);
+    return {
+      type:'mc',
+      prompt: s.desc,
+      sub:`How would you describe this correlation (strength and direction)?`,
+      options: shuffle([{text:s.ans, correct:true}, ...wrongs.map(w => ({text:w, correct:false}))]),
+      explanation:`This matches: ${s.ans}.`
+    };
+  },
+  // residual plot interpretation
+  function(){
+    const goodFit = Math.random() < 0.5;
+    return {
+      type:'mc',
+      prompt: goodFit
+        ? 'A residual plot shows points scattered randomly above and below the zero line, with no obvious pattern.'
+        : 'A residual plot shows points that form a clear curve (like a U-shape) instead of being randomly scattered.',
+      sub:'What does this residual plot tell you about the line of fit?',
+      options: shuffle([
+        {text: goodFit ? 'A linear model is a good fit for the data' : 'A linear model is NOT a good fit for the data', correct:true},
+        {text: goodFit ? 'A linear model is NOT a good fit for the data' : 'A linear model is a good fit for the data', correct:false},
+        {text:'The correlation coefficient must be negative', correct:false},
+        {text:'The data has no correlation at all', correct:false},
+      ]),
+      explanation: goodFit
+        ? 'Random scatter around zero with no pattern means the linear model captures the trend well.'
+        : 'A curved pattern in the residuals means the data has a shape the line is missing &mdash; linear isn’t the right model.'
+    };
+  },
+  // interpreting slope in context
+  function(){
+    const slope = choice([2,3,4,5,10]);
+    const unit = choice(['dollars','minutes','pages','points']);
+    const xUnit = choice(['hour','week','day']);
+    return {
+      type:'mc',
+      prompt:`A line of fit is given by y&#770; = ${slope}x + 20, where x is the number of ${xUnit}s and y is measured in ${unit}.`,
+      sub:'What does the slope mean in context?',
+      options: shuffle([
+        {text:`For each additional ${xUnit}, y&#770; increases by about ${slope} ${unit}`, correct:true},
+        {text:`For each additional ${xUnit}, y&#770; decreases by about ${slope} ${unit}`, correct:false},
+        {text:`When x = 0, y&#770; is about ${slope} ${unit}`, correct:false},
+        {text:`The total number of ${unit} is always ${slope}`, correct:false},
+      ]),
+      explanation:`The slope is the rate of change: y&#770; goes up by about ${slope} ${unit} for every 1 ${xUnit} increase in x.`
+    };
+  },
+];
+
+// ---------- BOSS 2: Sequence Golem (Module 7) ----------
+const boss2Generators = [
+  // recursive -> find a term
+  function(){
+    const c = randInt(2, 10);
+    const d = choice([2,3,4,5,-2,-3,-4]);
+    const n = randInt(2, 4);
+    let term = c;
+    for (let i = 1; i < n; i++) term += d;
+    return {
+      type:'numeric',
+      prompt:`f(1) = ${c}, f(n) = f(n&minus;1) + ${d} for n &ge; 2`,
+      sub:`What is f(${n})?`,
+      answer:[String(term)],
+      explanation:`Starting at f(1) = ${c}, add ${d} a total of ${n-1} time(s): ${c} ${d>=0?'+':'-'} ${Math.abs(d)}&times;${n-1} = ${term}.`
+    };
+  },
+  // explicit formula -> find a term
+  function(){
+    const f1 = randInt(1, 10);
+    const d = choice([2,3,5,10,-2,-3,-5]);
+    const n = randInt(3, 6);
+    const term = f1 + d * (n - 1);
+    return {
+      type:'numeric',
+      prompt:`f(n) = ${f1} + ${d}(n&minus;1)`,
+      sub:`What is f(${n})?`,
+      answer:[String(term)],
+      explanation:`f(${n}) = ${f1} + ${d}(${n}&minus;1) = ${f1} + ${d}(${n-1}) = ${term}.`
+    };
+  },
+  // word problem -> write explicit formula, pick from options
+  function(){
+    const start = choice([50,100,150,200]);
+    const step = choice([10,15,20,25]);
+    const up = Math.random() < 0.5;
+    const d = up ? step : -step;
+    const context = up
+      ? `A savings account starts with $${start} and gains $${step} every week.`
+      : `A gift card starts with $${start} and loses $${step} in value every week from fees.`;
+    const correct = `f(n) = ${start} + ${d}(n&minus;1)`;
+    const wrong1 = `f(n) = ${start} + ${d}n`;
+    const wrong2 = `f(n) = ${d} + ${start}(n&minus;1)`;
+    const wrong3 = `f(n) = ${start} ${d>=0?'+':'-'} ${Math.abs(d)}(n+1)`;
+    return {
+      type:'mc',
+      prompt: context,
+      sub:'Which explicit formula models the balance after n weeks (f(1) = starting balance)?',
+      options: shuffle([
+        {text:correct, correct:true},
+        {text:wrong1, correct:false},
+        {text:wrong2, correct:false},
+        {text:wrong3, correct:false},
+      ]),
+      explanation:`f(1) = ${start} (the starting amount) and the common difference is ${d} per week, so f(n) = ${start} + ${d}(n&minus;1).`
+    };
+  },
+  // recursive vs explicit identification
+  function(){
+    const isRecursive = Math.random() < 0.5;
+    const c = randInt(1,9);
+    const d = choice([2,3,4,5]);
+    const formula = isRecursive
+      ? `f(1) = ${c}, f(n) = f(n&minus;1) + ${d}`
+      : `f(n) = ${c} + ${d}(n&minus;1)`;
+    return {
+      type:'mc',
+      prompt:`Look at this formula: ${formula}`,
+      sub:'Is this written recursively or explicitly?',
+      options: shuffle([
+        {text:'Recursive', correct:isRecursive},
+        {text:'Explicit', correct:!isRecursive},
+      ]),
+      explanation: isRecursive
+        ? 'It defines each term using the previous term (f(n&minus;1)), which is the recursive form.'
+        : 'It computes any term directly from n without referencing a previous term, which is the explicit form.'
+    };
+  },
+  // find common difference from two terms
+  function(){
+    const f1 = randInt(1, 15);
+    const d = choice([2,3,4,5,6]);
+    const n = randInt(3,5);
+    const fn = f1 + d*(n-1);
+    return {
+      type:'numeric',
+      prompt:`In an arithmetic sequence, f(1) = ${f1} and f(${n}) = ${fn}.`,
+      sub:'What is the common difference, d?',
+      answer:[String(d)],
+      explanation:`f(${n}) &minus; f(1) = ${fn} &minus; ${f1} = ${fn-f1}, spread over ${n-1} step(s), so d = ${fn-f1} &divide; ${n-1} = ${d}.`
+    };
+  },
+];
+
+// ---------- BOSS 3: Piecewise Hydra (Module 8) ----------
+const boss3Generators = [
+  // vertex from a|x-h|+k
+  function(){
+    const h = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    const k = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    const a = choice([1,2,3,-1,-2]);
+    const hStr = h >= 0 ? `x &minus; ${h}` : `x + ${-h}`;
+    return {
+      type:'mc',
+      prompt:`f(x) = ${a===1?'':a===-1?'&minus;':a}|${hStr}| ${k>=0?'+':'&minus;'} ${Math.abs(k)}`,
+      sub:'What is the vertex of this absolute value function?',
+      options: shuffle([
+        {text:`(${h}, ${k})`, correct:true},
+        {text:`(${-h}, ${k})`, correct:false},
+        {text:`(${h}, ${-k})`, correct:false},
+        {text:`(${k}, ${h})`, correct:false},
+      ]),
+      explanation:`For f(x) = a|x &minus; h| + k, the vertex is (h, k) = (${h}, ${k}).`
+    };
+  },
+  // solve absolute value equation -> two solutions
+  function(){
+    const h = choice([-5,-4,-3,-2,-1,0,1,2,3,4,5]);
+    const k = choice([-5,-4,-3,-2,-1]);
+    const target = randInt(k+3, k+9); // target > k so two real solutions
+    const dist = target - k;
+    const sol1 = h - dist;
+    const sol2 = h + dist;
+    const hStr = h === 0 ? 'x' : (h > 0 ? `x &minus; ${h}` : `x + ${-h}`);
+    const sols = [sol1, sol2].sort((a,b) => a-b);
+    return {
+      type:'numeric',
+      prompt:`Solve: |${hStr}| ${k>=0?'+':'&minus;'} ${Math.abs(k)} = ${target}`,
+      sub:`Enter both solutions separated by a comma, in either order, e.g. "-3, 7"`,
+      answerSet:[sols[0], sols[1]],
+      explanation:`Isolate the absolute value: |${hStr}| = ${dist}. So ${hStr} = ${dist} or ${hStr} = ${-dist}, giving x = ${sols[1]} or x = ${sols[0]}.`
+    };
+  },
+  // inequality type: |x| > a vs |x| < a
+  function(){
+    const greaterThan = Math.random() < 0.5;
+    const a = choice([2,3,4,5,6]);
+    return {
+      type:'mc',
+      prompt:`|x| ${greaterThan ? '&gt;' : '&lt;'} ${a}`,
+      sub:'Which describes the solution set?',
+      options: shuffle([
+        {text: greaterThan ? `x > ${a} OR x < ${-a}` : `${-a} < x < ${a}`, correct:true},
+        {text: greaterThan ? `${-a} < x < ${a}` : `x > ${a} OR x < ${-a}`, correct:false},
+        {text:`x = ${a} or x = ${-a}`, correct:false},
+        {text:`x > ${a}`, correct:false},
+      ]),
+      explanation: greaterThan
+        ? `|x| > a means x is farther than ${a} from 0 in either direction, so x > ${a} OR x < ${-a} (two separate rays).`
+        : `|x| < a means x is closer than ${a} to 0, so it's the single enclosed interval ${-a} < x < ${a}.`
+    };
+  },
+  // evaluate a piecewise function
+  function(){
+    const split = choice([0,2,3,5,-2]);
+    const mLow = choice([1,2,3]);
+    const bLow = choice([1,2,3,4]);
+    const mHigh = choice([1,2,-1]);
+    const bHigh = choice([2,3,5,6]);
+    const useLow = Math.random() < 0.5;
+    const x = useLow ? split - randInt(1,3) : split + randInt(0,3);
+    const val = useLow ? mLow*x + bLow : mHigh*x + bHigh;
+    return {
+      type:'numeric',
+      prompt:`f(x) = ${mLow}x + ${bLow} if x < ${split}; f(x) = ${mHigh}x + ${bHigh} if x &ge; ${split}`,
+      sub:`What is f(${x})?`,
+      answer:[String(val)],
+      explanation: useLow
+        ? `Since ${x} < ${split}, use the first piece: f(${x}) = ${mLow}(${x}) + ${bLow} = ${val}.`
+        : `Since ${x} &ge; ${split}, use the second piece: f(${x}) = ${mHigh}(${x}) + ${bHigh} = ${val}.`
+    };
+  },
+  // domain boundary (included/excluded)
+  function(){
+    const split = choice([0,1,2,3,-1]);
+    const includedInFirst = Math.random() < 0.5;
+    const pieceDesc = includedInFirst
+      ? `x &le; ${split} for the first piece, and x > ${split} for the second piece`
+      : `x < ${split} for the first piece, and x &ge; ${split} for the second piece`;
+    return {
+      type:'mc',
+      prompt:`A piecewise function has domain pieces: ${pieceDesc}.`,
+      sub:`At x = ${split}, which piece's rule applies?`,
+      options: shuffle([
+        {text: includedInFirst ? 'The first piece' : 'The second piece', correct:true},
+        {text: includedInFirst ? 'The second piece' : 'The first piece', correct:false},
+        {text:'Both pieces give the same value automatically', correct:false},
+        {text:'Neither &mdash; x cannot equal the boundary', correct:false},
+      ]),
+      explanation:`The boundary point belongs to whichever piece's inequality includes "equals" (&le; or &ge;). Here that's ${includedInFirst ? 'the first' : 'the second'} piece.`
+    };
+  },
+];
+
+const bosses = [
+  { key:'b1', name:'The Correlation Serpent', generators: boss1Generators, hpClass:'hp-b1' },
+  { key:'b2', name:'The Sequence Golem', generators: boss2Generators, hpClass:'hp-b2' },
+  { key:'b3', name:'The Piecewise Hydra', generators: boss3Generators, hpClass:'hp-b3' },
+];
+
+function showScreen(id){
+  ['screen-start','screen-game','screen-win','screen-lose'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+function startGame(){
+  state = {
+    bossIndex: 0,
+    bossHP: BOSS_MAX_HP,
+    lives: START_LIVES,
+    score: 0,
+    correctCount: 0,
+    totalCount: 0,
+    currentQuestion: null,
+    answered: false,
+    usedGeneratorIdx: shuffle([0,1,2,3,4]),
+    usedPointer: 0,
+  };
+  showScreen('screen-game');
+  renderBossHUD();
+  nextQuestion();
+}
+
+function renderBossHUD(){
+  const boss = bosses[state.bossIndex];
+  document.getElementById('boss-label').textContent = `Boss ${state.bossIndex+1}/3: ${boss.name}`;
+  document.getElementById('boss-hp-text').textContent = `${Math.max(state.bossHP,0)} / ${BOSS_MAX_HP} HP`;
+  const bar = document.getElementById('hp-bar');
+  bar.style.width = Math.max(state.bossHP,0) + '%';
+  bar.className = 'hp-inner ' + boss.hpClass;
+  document.getElementById('boss-title').textContent = boss.name;
+  renderLives();
+  document.getElementById('score-display').textContent = `Score: ${state.score}`;
+}
+
+function renderLives(){
+  document.getElementById('lives-display').textContent = '❤️'.repeat(state.lives) + '🖤'.repeat(START_LIVES - state.lives);
+}
+
+function nextQuestion(){
+  document.getElementById('feedback').className = '';
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('numeric-input').value = '';
+  document.getElementById('numeric-input').disabled = false;
+
+  const boss = bosses[state.bossIndex];
+  if (state.usedPointer >= state.usedGeneratorIdx.length){
+    state.usedGeneratorIdx = shuffle([...Array(boss.generators.length).keys()]);
+    state.usedPointer = 0;
+  }
+  const genIdx = state.usedGeneratorIdx[state.usedPointer % boss.generators.length];
+  state.usedPointer++;
+  const q = boss.generators[genIdx % boss.generators.length]();
+  state.currentQuestion = q;
+  state.answered = false;
+
+  document.getElementById('prompt').innerHTML = q.prompt;
+  document.getElementById('sub-prompt').innerHTML = q.sub || '';
+
+  const optionsWrap = document.getElementById('options-wrap');
+  const numericWrap = document.getElementById('numeric-wrap');
+  optionsWrap.innerHTML = '';
+
+  if (q.type === 'mc'){
+    numericWrap.style.display = 'none';
+    optionsWrap.style.display = 'grid';
+    q.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'opt-btn';
+      btn.innerHTML = opt.text;
+      btn.onclick = () => submitMC(btn, opt.correct);
+      optionsWrap.appendChild(btn);
+    });
+  } else {
+    optionsWrap.style.display = 'none';
+    numericWrap.style.display = 'flex';
+    document.getElementById('numeric-input').focus();
+  }
+}
+
+function normalize(str){
+  return str.toString().trim().toLowerCase().replace(/\s+/g,'');
+}
+
+function submitMC(btnEl, isCorrect){
+  if (state.answered) return;
+  state.answered = true;
+  const allBtns = document.querySelectorAll('.opt-btn');
+  allBtns.forEach(b => b.onclick = null);
+  allBtns.forEach(b => {
+    if (b === btnEl) b.classList.add(isCorrect ? 'correct' : 'wrong');
+  });
+  if (!isCorrect){
+    allBtns.forEach((b,i) => {
+      if (state.currentQuestion.options[i].correct) b.classList.add('correct');
+    });
+  }
+  resolveAnswer(isCorrect);
+}
+
+function checkAnswerSet(val, answerSet){
+  const parts = val.split(/[,;\s]+/).map(s => s.trim()).filter(s => s.length);
+  if (parts.length !== answerSet.length) return false;
+  const nums = parts.map(Number);
+  if (nums.some(n => Number.isNaN(n))) return false;
+  const sortedGiven = nums.slice().sort((a,b) => a-b);
+  const sortedAnswer = answerSet.slice().sort((a,b) => a-b);
+  return sortedGiven.every((n,i) => n === sortedAnswer[i]);
+}
+
+function submitNumeric(){
+  if (state.answered) return;
+  const val = document.getElementById('numeric-input').value;
+  if (!val.trim()) return;
+  state.answered = true;
+  const q = state.currentQuestion;
+  let isCorrect;
+  if (q.answerSet){
+    isCorrect = checkAnswerSet(val, q.answerSet);
+  } else {
+    const accepted = q.answer.map(normalize);
+    isCorrect = accepted.includes(normalize(val));
+  }
+  document.getElementById('numeric-input').disabled = true;
+  resolveAnswer(isCorrect);
+}
+
+function resolveAnswer(isCorrect){
+  const fb = document.getElementById('feedback');
+  const boss = bosses[state.bossIndex];
+  state.totalCount++;
+
+  if (isCorrect){
+    state.correctCount++;
+    state.score += 100;
+    state.bossHP = Math.max(0, state.bossHP - DAMAGE_PER_CORRECT);
+    fb.className = 'ok';
+    fb.innerHTML = `✅ Correct! ${boss.name} takes a hit.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
+  } else {
+    state.lives--;
+    fb.className = 'bad';
+    fb.innerHTML = `❌ Not quite.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
+  }
+
+  renderBossHUD();
+  fb.style.display = 'block';
+  document.getElementById('next-btn').style.display = 'block';
+
+  if (state.lives <= 0){
+    document.getElementById('next-btn').onclick = () => endGame(false);
+  } else if (state.bossHP <= 0){
+    document.getElementById('next-btn').onclick = () => {
+      if (state.bossIndex >= bosses.length - 1){
+        endGame(true);
+      } else {
+        state.bossIndex++;
+        state.bossHP = BOSS_MAX_HP;
+        state.usedGeneratorIdx = shuffle([0,1,2,3,4]);
+        state.usedPointer = 0;
+        renderBossHUD();
+        nextQuestion();
+      }
+    };
+  } else {
+    document.getElementById('next-btn').onclick = nextQuestion;
+  }
+}
+
+function endGame(won){
+  const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
+  if (won){
+    document.getElementById('win-score').textContent = state.score;
+    document.getElementById('win-accuracy').textContent = accuracy + '%';
+    document.getElementById('win-lives').textContent = state.lives;
+    showScreen('screen-win');
+  } else {
+    document.getElementById('lose-score').textContent = state.score;
+    document.getElementById('lose-accuracy').textContent = accuracy + '%';
+    document.getElementById('lose-boss').textContent = (state.bossIndex+1) + ' / ' + bosses.length;
+    document.getElementById('lose-text').textContent = `${bosses[state.bossIndex].name} got the better of you this time.`;
+    showScreen('screen-lose');
+  }
+}
+
+document.getElementById('numeric-input').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') submitNumeric();
+});
+</script>
+</body>
+</html>
