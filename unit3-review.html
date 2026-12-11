@@ -179,6 +179,17 @@
   }
   .pw-expr{ text-align:right; }
   .pw-cond{ color:var(--sub); font-weight:400; text-align:left; }
+  .qtable{
+    border-collapse:collapse;
+    margin:10px auto 6px;
+    font-size:15px;
+  }
+  .qtable th, .qtable td{
+    border:1px solid #d8dde4;
+    padding:6px 16px;
+    text-align:center;
+  }
+  .qtable th{ background:#eef1f6; color:var(--ink); }
   .options{
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -399,6 +410,13 @@ function coefStr(m){
   if (m === -1) return '&minus;';
   return m < 0 ? `&minus;${Math.abs(m)}` : String(m);
 }
+function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+// Renders an actual HTML table from a header row and data rows.
+function renderTable(headers, rows){
+  const thead = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+  const tbody = rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  return `<table class="qtable"><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+}
 // Renders a piecewise function as f(x) = { expr,  if cond; ... } with the
 // "if"s aligned in a column (each case on its own line, ending in a semicolon).
 function renderPiecewise(pieces){
@@ -588,14 +606,14 @@ const boss2Generators = [
     const f1 = randInt(2, 30);
     const d = avoidEqual(f1, [2,3,4,5,6,7,8,9,10,-2,-3,-4,-5]);
     const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
-    const rows = terms.map((t,i) => `n=${i+1}: ${t}`).join(', ');
+    const table = renderTable(['n', `${label}(n)`], terms.map((t,i) => [i+1, t]));
     const correct = `${label}(n) = ${f1} ${pm(d)}(n&minus;1)`;
     const wrong1 = `${label}(n) = ${f1} ${pm(d)}n`;
     const wrong2 = `${label}(n) = ${d} ${pm(f1)}(n&minus;1)`;
     const wrong3 = `${label}(n) = ${f1} ${pm(d)}(n+1)`;
     return {
       type:'mc',
-      prompt:`A table gives ${rows} for the sequence ${label}(n).`,
+      prompt:`A table gives values for the sequence ${label}(n):${table}`,
       sub:`Which is the correct EXPLICIT rule?`,
       options: shuffle([
         {text:correct, correct:true},
@@ -612,14 +630,14 @@ const boss2Generators = [
     const f1 = randInt(2, 30);
     const d = avoidEqual(f1, [2,3,4,5,6,7,8,-2,-3,-4,-5]);
     const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
-    const rows = terms.map((t,i) => `n=${i+1}: ${t}`).join(', ');
+    const table = renderTable(['n', `${label}(n)`], terms.map((t,i) => [i+1, t]));
     const correct = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(d)} for n &gt; 1`;
     const wrong1 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(-d)} for n &gt; 1`;
     const wrong2 = `${label}(1) = ${d}, ${label}(n) = ${label}(n&minus;1) ${pm(f1)} for n &gt; 1`;
     const wrong3 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n+1) ${pm(d)} for n &gt; 1`;
     return {
       type:'mc',
-      prompt:`A table gives ${rows} for the sequence ${label}(n).`,
+      prompt:`A table gives values for the sequence ${label}(n):${table}`,
       sub:`Which is the correct RECURSIVE rule?`,
       options: shuffle([
         {text:correct, correct:true},
@@ -640,12 +658,12 @@ const boss2Generators = [
       {subject:'Priya', verb:'read', unit:'pages', noun:'pages read', timeUnit:'day'},
     ]);
     const shownN = [1,2,3,4,5].map(i => i*step);
-    const rows = shownN.map(n => `${thing.timeUnit} ${n}: ${rate*n} ${thing.unit}`).join(', ');
+    const table = renderTable([cap(thing.timeUnit), cap(thing.noun)], shownN.map(n => [n, `${rate*n} ${thing.unit}`]));
     const targetN = shownN[shownN.length-1] + step*choice([2,3]);
     const answer = rate*targetN;
     return {
       type:'numeric',
-      prompt:`${thing.subject} ${thing.verb} this many ${thing.unit} in total, by ${thing.timeUnit}: ${rows}.`,
+      prompt:`${thing.subject} ${thing.verb} this many ${thing.unit} in total:${table}`,
       sub:`If this rate continues, what is the total by ${thing.timeUnit} ${targetN}?`,
       answer:[String(answer)],
       explanation:`The rate is ${rate} ${thing.unit} per ${thing.timeUnit} (check: ${thing.timeUnit} ${shownN[0]} &rarr; ${rate*shownN[0]}, ${thing.timeUnit} ${shownN[1]} &rarr; ${rate*shownN[1]}, etc.). By ${thing.timeUnit} ${targetN}: ${rate} &times; ${targetN} = ${answer}.`
@@ -880,6 +898,9 @@ function startGame(){
     bossCorrect: 0,        // # of those answered correctly
     inTiebreaker: false,   // true while the current question IS the 6th, tie-breaker question
     bossResults: [],        // 'defeated' or 'escaped' per boss, filled in as each boss concludes
+    lastGenIdx: null,       // generator index used for the question just shown
+    missedGenIdx: null,     // generator index of the one question missed in the first 5 (if any)
+    forceGenIdx: null,      // when set, nextQuestion must use this generator (for the tie-breaker)
     score: 0,
     correctCount: 0,
     totalCount: 0,
@@ -921,12 +942,20 @@ function nextQuestion(){
   renderProgress();
 
   const boss = bosses[state.bossIndex];
-  if (state.usedPointer >= state.usedGeneratorIdx.length){
-    state.usedGeneratorIdx = shuffle([...Array(boss.generators.length).keys()]);
-    state.usedPointer = 0;
+  let genIdx;
+  if (state.forceGenIdx !== null){
+    // tie-breaker: ask the same TYPE of question as the one just missed
+    genIdx = state.forceGenIdx;
+    state.forceGenIdx = null;
+  } else {
+    if (state.usedPointer >= state.usedGeneratorIdx.length){
+      state.usedGeneratorIdx = shuffle([...Array(boss.generators.length).keys()]);
+      state.usedPointer = 0;
+    }
+    genIdx = state.usedGeneratorIdx[state.usedPointer % boss.generators.length];
+    state.usedPointer++;
   }
-  const genIdx = state.usedGeneratorIdx[state.usedPointer % boss.generators.length];
-  state.usedPointer++;
+  state.lastGenIdx = genIdx;
   const q = boss.generators[genIdx % boss.generators.length]();
   state.currentQuestion = q;
   state.answered = false;
@@ -1019,6 +1048,7 @@ function resolveAnswer(isCorrect){
   } else {
     fb.className = 'bad';
     fb.innerHTML = `❌ Not quite. ${boss.name} shrugs it off.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
+    if (!wasTiebreaker) state.missedGenIdx = state.lastGenIdx;
   }
 
   // First 5 questions: 5/5 or <=3/5 settle the round right away; exactly 4/5
@@ -1043,7 +1073,8 @@ function resolveAnswer(isCorrect){
       ? `<br><b>🎉 You defeated ${boss.name}!</b>`
       : `<br><b>💀 ${boss.name} wins this round.</b>`;
   } else if (needsTiebreaker){
-    fb.innerHTML += `<br><b>⚔️ Just one miss so far &mdash; here's a tie-breaker question to finish ${boss.name} off!</b>`;
+    fb.innerHTML += `<br><b>⚔️ Just one miss so far &mdash; here's a similar tie-breaker question to finish ${boss.name} off!</b>`;
+    state.forceGenIdx = state.missedGenIdx;
   }
 
   renderBossHUD();
@@ -1070,6 +1101,8 @@ function advanceToNextBoss(){
   state.bossAsked = 0;
   state.bossCorrect = 0;
   state.inTiebreaker = false;
+  state.missedGenIdx = null;
+  state.forceGenIdx = null;
   state.usedGeneratorIdx = shuffle([...Array(bosses[state.bossIndex].generators.length).keys()]);
   state.usedPointer = 0;
   renderBossHUD();
