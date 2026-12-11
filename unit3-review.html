@@ -970,7 +970,7 @@ function showScreen(id){
 // --- play tracking: who's playing, and a silent log of each game's result ---
 // Paste the Apps Script Web App URL here once it's deployed (see setup notes).
 // Until then this is left blank and logging is a silent no-op.
-const ANALYTICS_URL = '';
+const ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbw8svfLwz-WtDcjDKEzdgYbFKDtohzUKbLcPEGQ_UtTF8y4AADrOTK821qT72Pywj-sfg/exec';
 
 function getPlayerName(){
   try { return (localStorage.getItem('br_playerName') || '').trim(); } catch(e){ return ''; }
