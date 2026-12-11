@@ -399,6 +399,18 @@ function avoidEqual(primary, pool){
   const filtered = pool.filter(x => x !== primary);
   return filtered.length ? choice(filtered) : choice(pool);
 }
+// Remembers, per boss, which generator was last asked -- survives "Play Again"
+// (it's outside `state`, which gets rebuilt each run) so a fresh shuffle can
+// avoid opening with the exact same question type the previous run ended on.
+let lastShownGenIdx = {};
+function freshGeneratorShuffle(bossKey, count){
+  const arr = shuffle([...Array(count).keys()]);
+  const avoid = lastShownGenIdx[bossKey];
+  if (count > 1 && avoid != null && arr[0] === avoid){
+    [arr[0], arr[1]] = [arr[1], arr[0]];
+  }
+  return arr;
+}
 
 /* ---------------------------------------------------------
    QUESTION GENERATORS
@@ -715,7 +727,8 @@ const boss3Generators = [
   // vertex from a|x-h|+k
   function(){
     const h = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
-    const k = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    // h and k must differ, or the "(k, h)" distractor becomes identical to the correct vertex
+    const k = avoidEqual(h, [-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
     const a = choice([1,2,3,-1,-2]);
     const hStr = h >= 0 ? `x &minus; ${h}` : `x + ${-h}`;
     return {
@@ -749,23 +762,33 @@ const boss3Generators = [
       explanation:`Isolate the absolute value: |${hStr}| = ${dist}. So ${hStr} = ${dist} or ${hStr} = ${-dist}, giving x = ${sols[1]} or x = ${sols[0]}.`
     };
   },
-  // inequality type: |x| > a vs |x| < a
+  // inequality type: |x| > a vs |x| < a -- with a coefficient on |x| that must be
+  // divided out first (sometimes negative, which flips the inequality direction)
   function(){
     const greaterThan = Math.random() < 0.5;
-    const a = choice([2,3,4,5,6]);
+    const b = choice([1,2,3,-1,-2,-3]);
+    const q = choice([2,3,4,5,6]); // the threshold |x| is compared to once isolated
+    const a = b * q;
+    // dividing both sides by a negative flips the inequality direction
+    const finalGreater = b > 0 ? greaterThan : !greaterThan;
+    const bStr = b===1?'':b===-1?'&minus;':(b<0?`&minus;${Math.abs(b)}`:String(b));
+    const aStr = a>=0 ? a : `&minus;${Math.abs(a)}`;
+    const isolateStep = b === 1
+      ? `|x| is already isolated: |x| ${greaterThan?'&gt;':'&lt;'} ${q}.`
+      : `Divide both sides by ${b}${b<0 ? ' &mdash; since that\'s dividing by a negative, flip the inequality direction' : ''}: |x| ${finalGreater?'&gt;':'&lt;'} ${q}.`;
     return {
       type:'mc',
-      prompt:`|x| ${greaterThan ? '&gt;' : '&lt;'} ${a}`,
+      prompt:`${bStr}|x| ${greaterThan ? '&gt;' : '&lt;'} ${aStr}`,
       sub:'Which describes the solution set?',
       options: shuffle([
-        {text: greaterThan ? `x > ${a} OR x < ${-a}` : `${-a} < x < ${a}`, correct:true},
-        {text: greaterThan ? `${-a} < x < ${a}` : `x > ${a} OR x < ${-a}`, correct:false},
-        {text:`x = ${a} or x = ${-a}`, correct:false},
-        {text:`x > ${a}`, correct:false},
+        {text: finalGreater ? `x > ${q} OR x < ${-q}` : `${-q} < x < ${q}`, correct:true},
+        {text: finalGreater ? `${-q} < x < ${q}` : `x > ${q} OR x < ${-q}`, correct:false},
+        {text:`x = ${q} or x = ${-q}`, correct:false},
+        {text:`x > ${q}`, correct:false},
       ]),
-      explanation: greaterThan
-        ? `|x| > a means x is farther than ${a} from 0 in either direction, so x > ${a} OR x < ${-a} (two separate rays).`
-        : `|x| < a means x is closer than ${a} to 0, so it's the single enclosed interval ${-a} < x < ${a}.`
+      explanation: `${isolateStep} ` + (finalGreater
+        ? `|x| > ${q} means x is farther than ${q} from 0 in either direction, so x > ${q} OR x < ${-q} (two separate rays).`
+        : `|x| < ${q} means x is closer than ${q} to 0, so it's the single enclosed interval ${-q} < x < ${q}.`)
     };
   },
   // evaluate a piecewise function
@@ -946,7 +969,7 @@ function startGame(){
     totalCount: 0,
     currentQuestion: null,
     answered: false,
-    usedGeneratorIdx: shuffle([...Array(bosses[0].generators.length).keys()]),
+    usedGeneratorIdx: freshGeneratorShuffle(bosses[0].key, bosses[0].generators.length),
     usedPointer: 0,
   };
   showScreen('screen-game');
@@ -989,7 +1012,7 @@ function nextQuestion(){
     state.forceGenIdx = null;
   } else {
     if (state.usedPointer >= state.usedGeneratorIdx.length){
-      state.usedGeneratorIdx = shuffle([...Array(boss.generators.length).keys()]);
+      state.usedGeneratorIdx = freshGeneratorShuffle(boss.key, boss.generators.length);
       state.usedPointer = 0;
     }
     genIdx = state.usedGeneratorIdx[state.usedPointer % boss.generators.length];
@@ -1113,6 +1136,7 @@ function resolveAnswer(isCorrect){
   }
 
   if (bossConcluded){
+    lastShownGenIdx[boss.key] = state.lastGenIdx;
     const outcome = state.bossHP <= 0 ? 'defeated' : 'escaped';
     state.bossResults[state.bossIndex] = outcome;
     fb.innerHTML += outcome === 'defeated'
@@ -1149,7 +1173,7 @@ function advanceToNextBoss(){
   state.inTiebreaker = false;
   state.missedGenIdx = null;
   state.forceGenIdx = null;
-  state.usedGeneratorIdx = shuffle([...Array(bosses[state.bossIndex].generators.length).keys()]);
+  state.usedGeneratorIdx = freshGeneratorShuffle(bosses[state.bossIndex].key, bosses[state.bossIndex].generators.length);
   state.usedPointer = 0;
   renderBossHUD();
   nextQuestion();
