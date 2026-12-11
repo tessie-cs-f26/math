@@ -221,6 +221,27 @@
   .missed-prompt{ font-weight:700; margin-bottom:4px; font-size:15px; }
   .missed-sub{ font-size:13px; color:var(--sub); margin-bottom:6px; }
   .missed-explain{ font-size:13px; color:var(--ink); }
+  .blanks-row{
+    margin-top:10px;
+    font-size:18px;
+    font-weight:700;
+    line-height:2.2;
+  }
+  .nowrap-group{ white-space:nowrap; display:inline-block; }
+  .blank-input{
+    border:none;
+    border-bottom:2px solid #9aa4b2;
+    background:transparent;
+    font:inherit;
+    font-weight:700;
+    color:var(--ink);
+    text-align:center;
+    padding:2px 3px;
+    margin:0 2px;
+  }
+  .blank-input:focus{ outline:none; border-bottom-color:var(--accent); }
+  .blank-input.blank-correct{ border-bottom-color:var(--green); color:var(--green-dark); }
+  .blank-input.blank-wrong{ border-bottom-color:var(--red); color:var(--red-dark); }
   .options{
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -324,6 +345,9 @@
       <input type="text" id="numeric-input" inputmode="text" placeholder="Type your answer" />
       <button onclick="submitNumeric()">Check</button>
     </div>
+    <div class="numeric-row" id="blanks-wrap" style="display:none;">
+      <button onclick="submitBlanks()">Check</button>
+    </div>
 
     <div id="feedback"></div>
     <button class="btn-primary" id="next-btn" onclick="nextQuestion()">Next ▶</button>
@@ -377,7 +401,6 @@
 
 const BOSS_MAX_HP = 100;
 const BASE_QUESTIONS = 5; // each boss asks 5 questions; a single miss earns a 6th, tie-breaker question
-const DAMAGE_PER_CORRECT = BOSS_MAX_HP / BASE_QUESTIONS;
 
 let state = null;
 
@@ -462,6 +485,19 @@ function coefStr(m){
   return m < 0 ? `&minus;${Math.abs(m)}` : String(m);
 }
 function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+// An inline fill-in-the-blank text box for a 'blanks' question. No label --
+// just a short underline for the student to type into, sized to its answer.
+function blankInput(id, widthCh){
+  return `<input type="text" class="blank-input" data-blank="${id}" style="width:${widthCh || 3}ch" autocomplete="off" spellcheck="false">`;
+}
+// For the end-of-game review: swaps each live blank input for its correct
+// answer, styled like a filled-in blank, since an empty input isn't useful there.
+function fillBlanksForReview(promptHtml, blankAnswers){
+  return promptHtml.replace(/<input[^>]*data-blank="(\d+)"[^>]*>/g, (m, idx) => {
+    const ans = (blankAnswers[Number(idx)] || [''])[0];
+    return `<b style="color:var(--green-dark);border-bottom:2px solid var(--green);padding:0 4px;">${ans}</b>`;
+  });
+}
 // Renders an actual HTML table from a header row and data rows.
 function renderTable(headers, rows){
   const thead = `<tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
@@ -658,20 +694,12 @@ const boss2Generators = [
     const d = avoidEqual(f1, [2,3,4,5,6,7,8,9,10,-2,-3,-4,-5]);
     const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
     const table = renderTable(['n', `${label}(n)`], terms.map((t,i) => [i+1, t]));
-    const correct = `${label}(n) = ${f1} ${pm(d)}(n&minus;1)`;
-    const wrong1 = `${label}(n) = ${f1} ${pm(d)}n`;
-    const wrong2 = `${label}(n) = ${d} ${pm(f1)}(n&minus;1)`;
-    const wrong3 = `${label}(n) = ${f1} ${pm(d)}(n+1)`;
+    const dAnswers = d >= 0 ? [String(d), `+${d}`] : [String(d)];
     return {
-      type:'mc',
-      prompt:`A table gives values for the sequence ${label}(n):${table}`,
-      sub:`Which is the correct EXPLICIT rule?`,
-      options: shuffle([
-        {text:correct, correct:true},
-        {text:wrong1, correct:false},
-        {text:wrong2, correct:false},
-        {text:wrong3, correct:false},
-      ]),
+      type:'blanks',
+      prompt:`A table gives values for the sequence ${label}(n):${table}<div class="blanks-row"><span class="nowrap-group">${label}(n) = ${blankInput(0,3)} + ${blankInput(1,4)}(${blankInput(2,4)})</span></div>`,
+      sub:`Fill in the EXPLICIT rule.`,
+      blankAnswers:[[String(f1)], dAnswers, ['n-1']],
       explanation:`The first term is ${label}(1) = ${f1} and each term goes up by ${d}, so ${label}(n) = ${f1} ${pm(d)}(n&minus;1).`
     };
   },
@@ -682,20 +710,12 @@ const boss2Generators = [
     const d = avoidEqual(f1, [2,3,4,5,6,7,8,-2,-3,-4,-5]);
     const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
     const table = renderTable(['n', `${label}(n)`], terms.map((t,i) => [i+1, t]));
-    const correct = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(d)} for n &gt; 1`;
-    const wrong1 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(-d)} for n &gt; 1`;
-    const wrong2 = `${label}(1) = ${d}, ${label}(n) = ${label}(n&minus;1) ${pm(f1)} for n &gt; 1`;
-    const wrong3 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n+1) ${pm(d)} for n &gt; 1`;
+    const signAns = d >= 0 ? ['+'] : ['-'];
     return {
-      type:'mc',
-      prompt:`A table gives values for the sequence ${label}(n):${table}`,
-      sub:`Which is the correct RECURSIVE rule?`,
-      options: shuffle([
-        {text:correct, correct:true},
-        {text:wrong1, correct:false},
-        {text:wrong2, correct:false},
-        {text:wrong3, correct:false},
-      ]),
+      type:'blanks',
+      prompt:`A table gives values for the sequence ${label}(n):${table}<div class="blanks-row"><span class="nowrap-group">${label}(1) = ${blankInput(0,3)};</span> <span class="nowrap-group">${label}(n) = ${label}(${blankInput(1,4)}) ${blankInput(2,2)} ${blankInput(3,3)}</span></div>`,
+      sub:`Fill in the RECURSIVE rule.`,
+      blankAnswers:[[String(f1)], ['n-1'], signAns, [String(Math.abs(d))]],
       explanation:`${label}(1) = ${f1} is the starting term, and each term is the previous one plus the common difference, ${d}: ${label}(n) = ${label}(n&minus;1) ${pm(d)}.`
     };
   },
@@ -791,27 +811,26 @@ const boss3Generators = [
         : `|x| < ${q} means x is closer than ${q} to 0, so it's the single enclosed interval ${-q} < x < ${q}.`)
     };
   },
-  // evaluate a piecewise function
+  // evaluate a piecewise function -- at one point from EACH piece; both must be right
   function(){
     const split = choice([0,2,3,5,-2]);
     const mLow = choice([1,2,3]);
     const bLow = choice([1,2,3,4]);
     const mHigh = choice([1,2,-1]);
     const bHigh = choice([2,3,5,6]);
-    const useLow = Math.random() < 0.5;
-    const x = useLow ? split - randInt(1,3) : split + randInt(0,3);
-    const val = useLow ? mLow*x + bLow : mHigh*x + bHigh;
+    const xLow = split - randInt(1,3);
+    const xHigh = split + randInt(0,3);
+    const valLow = mLow*xLow + bLow;
+    const valHigh = mHigh*xHigh + bHigh;
     return {
-      type:'numeric',
+      type:'blanks',
       prompt: renderPiecewise([
         { expr:`${coefStr(mLow)}x + ${bLow}`, cond:`x &lt; ${split}` },
         { expr:`${coefStr(mHigh)}x + ${bHigh}`, cond:`x &ge; ${split}` },
-      ]),
-      sub:`What is f(${x})?`,
-      answer:[String(val)],
-      explanation: useLow
-        ? `Since ${x} < ${split}, use the first piece: f(${x}) = ${mLow}(${x}) + ${bLow} = ${val}.`
-        : `Since ${x} &ge; ${split}, use the second piece: f(${x}) = ${mHigh}(${x}) + ${bHigh} = ${val}.`
+      ]) + `<div class="blanks-row"><span class="nowrap-group">f(${xLow}) = ${blankInput(0,4)}</span> &nbsp;&nbsp; <span class="nowrap-group">f(${xHigh}) = ${blankInput(1,4)}</span></div>`,
+      sub:`Evaluate both (one from each piece).`,
+      blankAnswers:[[String(valLow)], [String(valHigh)]],
+      explanation:`Since ${xLow} < ${split}, use the first piece: f(${xLow}) = ${mLow}(${xLow}) + ${bLow} = ${valLow}. Since ${xHigh} &ge; ${split}, use the second piece: f(${xHigh}) = ${mHigh}(${xHigh}) + ${bHigh} = ${valHigh}.`
     };
   },
   // domain boundary (included/excluded)
@@ -898,7 +917,8 @@ const boss3Generators = [
       explanation:`For f(x) = a|x &minus; h| + k, the right branch (x &ge; h) has slope a, and the left branch has slope &minus;a. Here a = ${a}, so the ${askRight ? 'right' : 'left'} branch has slope ${slope}.`
     };
   },
-  // evaluate a three-piece function (constant / linear / linear-or-identity), like the exam's graphing problem
+  // evaluate a three-piece function (constant / linear / linear-or-identity), like the exam's
+  // graphing problem -- at points from TWO different pieces; both must be right
   function(){
     const b1 = choice([-5,-4,-3,-2,-1]);
     const b2 = choice([3,4,5,6]);
@@ -908,34 +928,36 @@ const boss3Generators = [
     const rightIsIdentity = Math.random() < 0.5;
     const rightM = rightIsIdentity ? 1 : choice([2,-1,3]);
     const rightB = rightIsIdentity ? 0 : randInt(1,5);
-    const region = choice(['left','mid','right']);
-    let x, val, reason;
-    if (region === 'left'){
-      x = b1 - randInt(1,4);
-      val = leftConst;
-      reason = `Since ${x} < ${b1}, use the first piece: f(${x}) = ${leftConst}.`;
-    } else if (region === 'mid'){
-      x = randInt(b1, b2);
-      val = midM*x + midB;
-      reason = `Since ${b1} &le; ${x} &le; ${b2}, use the middle piece: f(${x}) = ${midM}(${x}) ${midB>=0?'+':'&minus;'} ${Math.abs(midB)} = ${val}.`;
-    } else {
-      x = b2 + randInt(1,4);
-      val = rightM*x + rightB;
-      reason = rightIsIdentity
-        ? `Since ${x} > ${b2}, use the last piece: f(${x}) = x = ${val}.`
-        : `Since ${x} > ${b2}, use the last piece: f(${x}) = ${rightM}(${x}) ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)} = ${val}.`;
+    function evalRegion(region){
+      if (region === 'left'){
+        const x = b1 - randInt(1,4);
+        const val = leftConst;
+        return { x, val, reason:`Since ${x} < ${b1}, use the first piece: f(${x}) = ${leftConst}.` };
+      } else if (region === 'mid'){
+        const x = randInt(b1, b2);
+        const val = midM*x + midB;
+        return { x, val, reason:`Since ${b1} &le; ${x} &le; ${b2}, use the middle piece: f(${x}) = ${midM}(${x}) ${midB>=0?'+':'&minus;'} ${Math.abs(midB)} = ${val}.` };
+      } else {
+        const x = b2 + randInt(1,4);
+        const val = rightM*x + rightB;
+        const reason = rightIsIdentity
+          ? `Since ${x} > ${b2}, use the last piece: f(${x}) = x = ${val}.`
+          : `Since ${x} > ${b2}, use the last piece: f(${x}) = ${rightM}(${x}) ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)} = ${val}.`;
+        return { x, val, reason };
+      }
     }
-    const rightPieceStr = rightIsIdentity ? 'x' : `${rightM}x ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)}`;
+    const [regionA, regionB] = shuffle(['left','mid','right']).slice(0,2);
+    const a = evalRegion(regionA), b = evalRegion(regionB);
     return {
-      type:'numeric',
+      type:'blanks',
       prompt: renderPiecewise([
         { expr:`${leftConst}`, cond:`x &lt; ${b1}` },
         { expr:`${coefStr(midM)}x ${midB>=0?'+':'&minus;'} ${Math.abs(midB)}`, cond:`${b1} &le; x &le; ${b2}` },
         { expr: rightIsIdentity ? 'x' : `${coefStr(rightM)}x ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)}`, cond:`x &gt; ${b2}` },
-      ]),
-      sub:`What is f(${x})?`,
-      answer:[String(val)],
-      explanation: reason
+      ]) + `<div class="blanks-row"><span class="nowrap-group">f(${a.x}) = ${blankInput(0,4)}</span> &nbsp;&nbsp; <span class="nowrap-group">f(${b.x}) = ${blankInput(1,4)}</span></div>`,
+      sub:`Evaluate both (from two different pieces).`,
+      blankAnswers:[[String(a.val)], [String(b.val)]],
+      explanation: `${a.reason} ${b.reason}`
     };
   },
 ];
@@ -1030,8 +1052,10 @@ function nextQuestion(){
   const numericWrap = document.getElementById('numeric-wrap');
   optionsWrap.innerHTML = '';
 
+  const blanksWrap = document.getElementById('blanks-wrap');
   if (q.type === 'mc'){
     numericWrap.style.display = 'none';
+    blanksWrap.style.display = 'none';
     optionsWrap.style.display = 'grid';
     q.options.forEach(opt => {
       const btn = document.createElement('button');
@@ -1040,8 +1064,18 @@ function nextQuestion(){
       btn.onclick = () => submitMC(btn, opt.correct);
       optionsWrap.appendChild(btn);
     });
+  } else if (q.type === 'blanks'){
+    optionsWrap.style.display = 'none';
+    numericWrap.style.display = 'none';
+    blanksWrap.style.display = 'flex';
+    const blanks = document.querySelectorAll('#prompt .blank-input');
+    blanks.forEach(inp => {
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') submitBlanks(); });
+    });
+    if (blanks[0]) blanks[0].focus();
   } else {
     optionsWrap.style.display = 'none';
+    blanksWrap.style.display = 'none';
     numericWrap.style.display = 'flex';
     document.getElementById('numeric-input').focus();
   }
@@ -1049,6 +1083,27 @@ function nextQuestion(){
 
 function normalize(str){
   return str.toString().trim().toLowerCase().replace(/\s+/g,'');
+}
+// Extra cleanup for fill-in-the-blank answers: strips wrapping parens and
+// normalizes the various minus/dash glyphs a student might type or paste.
+function normalizeBlank(str){
+  return normalize(str).replace(/^\(+|\)+$/g, '').replace(/[−–—]/g, '-');
+}
+function submitBlanks(){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.currentQuestion;
+  const inputs = document.querySelectorAll('#prompt .blank-input');
+  let allCorrect = true;
+  inputs.forEach((inp, i) => {
+    const given = normalizeBlank(inp.value);
+    const accepted = (q.blankAnswers[i] || []).map(normalizeBlank);
+    const ok = accepted.includes(given);
+    inp.classList.add(ok ? 'blank-correct' : 'blank-wrong');
+    inp.disabled = true;
+    if (!ok) allCorrect = false;
+  });
+  resolveAnswer(allCorrect);
 }
 
 function submitMC(btnEl, isCorrect){
@@ -1105,7 +1160,7 @@ function resolveAnswer(isCorrect){
     state.correctCount++;
     state.bossCorrect++;
     state.score += 100;
-    state.bossHP = Math.max(0, state.bossHP - DAMAGE_PER_CORRECT);
+    state.bossHP = Math.max(0, state.bossHP - randInt(20, 24));
     fb.className = 'ok';
     fb.innerHTML = `✅ Correct! ${boss.name} takes a hit.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
   } else {
@@ -1114,7 +1169,9 @@ function resolveAnswer(isCorrect){
     if (!wasTiebreaker) state.missedGenIdx = state.lastGenIdx;
     state.missedQuestions.push({
       bossName: boss.name,
-      prompt: state.currentQuestion.prompt,
+      prompt: state.currentQuestion.type === 'blanks'
+        ? fillBlanksForReview(state.currentQuestion.prompt, state.currentQuestion.blankAnswers)
+        : state.currentQuestion.prompt,
       sub: state.currentQuestion.sub || '',
       explanation: state.currentQuestion.explanation,
     });
@@ -1141,7 +1198,7 @@ function resolveAnswer(isCorrect){
     state.bossResults[state.bossIndex] = outcome;
     fb.innerHTML += outcome === 'defeated'
       ? `<br><b>🎉 You defeated ${boss.name}!</b>`
-      : `<br><b>💀 ${boss.name} wins this round.</b>`;
+      : `<br><b>💀 ${boss.name} is still alive &mdash; you have to run away!</b>`;
   } else if (needsTiebreaker){
     fb.innerHTML += `<br><b>⚔️ Just one miss so far &mdash; here's a similar tie-breaker question to finish ${boss.name} off!</b>`;
     state.forceGenIdx = state.missedGenIdx;
@@ -1185,7 +1242,7 @@ function endGame(){
   const defeatedCount = state.bossResults.filter(r => r === 'defeated').length;
   const won = defeatedCount === bosses.length;
   const summaryHTML = bosses.map((b,i) =>
-    `${state.bossResults[i] === 'defeated' ? '✅ Defeated' : '❌ Escaped'} &mdash; ${b.name}`
+    `${state.bossResults[i] === 'defeated' ? '✅ Defeated' : '🏃 Still alive &mdash; you ran away from'} ${b.name}`
   ).join('<br>');
 
   if (won){
@@ -1201,7 +1258,7 @@ function endGame(){
     document.getElementById('lose-accuracy').textContent = accuracy + '%';
     document.getElementById('lose-correct').textContent = correctFrac;
     document.getElementById('lose-text').innerHTML =
-      `You defeated ${defeatedCount} of ${bosses.length} bosses &mdash; review the ones that got away and try again!`;
+      `You defeated ${defeatedCount} of ${bosses.length} bosses. The rest are still alive &mdash; you had to run away! Review what tripped you up and try again.`;
     renderMissedReview('lose');
     showScreen('screen-lose');
   }
