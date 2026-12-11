@@ -310,6 +310,7 @@ const WIN_ACCURACY = 0.8; // score 80%+ overall across all 15 questions to clear
 let state = null;
 
 function randInt(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pm(n){ return (n >= 0 ? '+' : '&minus;') + ' ' + Math.abs(n); } // "+ 4" or "&minus; 4", for safely inserting a signed number after a term
 function choice(arr){ return arr[randInt(0, arr.length - 1)]; }
 function shuffle(arr){
   const a = arr.slice();
@@ -459,10 +460,10 @@ const boss2Generators = [
     for (let i = 1; i < n; i++) term += d;
     return {
       type:'numeric',
-      prompt:`f(1) = ${c}, f(n) = f(n&minus;1) + ${d} for n &ge; 2`,
+      prompt:`f(1) = ${c}, f(n) = f(n&minus;1) ${pm(d)} for n &ge; 2`,
       sub:`What is f(${n})?`,
       answer:[String(term)],
-      explanation:`Starting at f(1) = ${c}, add ${d} a total of ${n-1} time(s): ${c} ${d>=0?'+':'-'} ${Math.abs(d)}&times;${n-1} = ${term}.`
+      explanation:`Starting at f(1) = ${c}, add ${d} a total of ${n-1} time(s): ${c} ${d>=0?'+':'&minus;'} ${Math.abs(d)}&times;${n-1} = ${term}.`
     };
   },
   // explicit formula -> find a term
@@ -473,10 +474,10 @@ const boss2Generators = [
     const term = f1 + d * (n - 1);
     return {
       type:'numeric',
-      prompt:`f(n) = ${f1} + ${d}(n&minus;1)`,
+      prompt:`f(n) = ${f1} ${pm(d)}(n&minus;1)`,
       sub:`What is f(${n})?`,
       answer:[String(term)],
-      explanation:`f(${n}) = ${f1} + ${d}(${n}&minus;1) = ${f1} + ${d}(${n-1}) = ${term}.`
+      explanation:`f(${n}) = ${f1} ${pm(d)}(${n}&minus;1) = ${f1} ${pm(d)}(${n-1}) = ${term}.`
     };
   },
   // word problem -> write explicit formula, pick from options
@@ -488,10 +489,10 @@ const boss2Generators = [
     const context = up
       ? `A savings account starts with $${start} and gains $${step} every week.`
       : `A gift card starts with $${start} and loses $${step} in value every week from fees.`;
-    const correct = `f(n) = ${start} + ${d}(n&minus;1)`;
-    const wrong1 = `f(n) = ${start} + ${d}n`;
-    const wrong2 = `f(n) = ${d} + ${start}(n&minus;1)`;
-    const wrong3 = `f(n) = ${start} ${d>=0?'+':'-'} ${Math.abs(d)}(n+1)`;
+    const correct = `f(n) = ${start} ${pm(d)}(n&minus;1)`;
+    const wrong1 = `f(n) = ${start} ${pm(d)}n`;
+    const wrong2 = `f(n) = ${d} ${pm(start)}(n&minus;1)`;
+    const wrong3 = `f(n) = ${start} ${pm(d)}(n+1)`;
     return {
       type:'mc',
       prompt: context,
@@ -502,7 +503,7 @@ const boss2Generators = [
         {text:wrong2, correct:false},
         {text:wrong3, correct:false},
       ]),
-      explanation:`f(1) = ${start} (the starting amount) and the common difference is ${d} per week, so f(n) = ${start} + ${d}(n&minus;1).`
+      explanation:`f(1) = ${start} (the starting amount) and the common difference is ${d} per week, so f(n) = ${start} ${pm(d)}(n&minus;1).`
     };
   },
   // recursive vs explicit identification
@@ -538,6 +539,75 @@ const boss2Generators = [
       sub:'What is the common difference, d?',
       answer:[String(d)],
       explanation:`f(${n}) &minus; f(1) = ${fn} &minus; ${f1} = ${fn-f1}, spread over ${n-1} step(s), so d = ${fn-f1} &divide; ${n-1} = ${d}.`
+    };
+  },
+  // table of (position, term) -> pick the matching EXPLICIT rule
+  function(){
+    const label = choice(['g','h','f']);
+    const f1 = randInt(2, 30);
+    const d = choice([2,3,4,5,6,7,8,9,10,-2,-3,-4,-5]);
+    const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
+    const rows = terms.map((t,i) => `n=${i+1}: ${t}`).join(', ');
+    const correct = `${label}(n) = ${f1} ${pm(d)}(n&minus;1)`;
+    const wrong1 = `${label}(n) = ${f1} ${pm(d)}n`;
+    const wrong2 = `${label}(n) = ${d} ${pm(f1)}(n&minus;1)`;
+    const wrong3 = `${label}(n) = ${f1} ${pm(d)}(n+1)`;
+    return {
+      type:'mc',
+      prompt:`A table gives ${rows} for the sequence ${label}(n).`,
+      sub:`Which is the correct EXPLICIT rule?`,
+      options: shuffle([
+        {text:correct, correct:true},
+        {text:wrong1, correct:false},
+        {text:wrong2, correct:false},
+        {text:wrong3, correct:false},
+      ]),
+      explanation:`The first term is ${label}(1) = ${f1} and each term goes up by ${d}, so ${label}(n) = ${f1} ${pm(d)}(n&minus;1).`
+    };
+  },
+  // table of (position, term) -> pick the matching RECURSIVE rule
+  function(){
+    const label = choice(['g','h','f']);
+    const f1 = randInt(2, 30);
+    const d = choice([2,3,4,5,6,7,8,-2,-3,-4,-5]);
+    const terms = [1,2,3,4,5].map(n => f1 + d*(n-1));
+    const rows = terms.map((t,i) => `n=${i+1}: ${t}`).join(', ');
+    const correct = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(d)} for n &gt; 1`;
+    const wrong1 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n&minus;1) ${pm(-d)} for n &gt; 1`;
+    const wrong2 = `${label}(1) = ${d}, ${label}(n) = ${label}(n&minus;1) ${pm(f1)} for n &gt; 1`;
+    const wrong3 = `${label}(1) = ${f1}, ${label}(n) = ${label}(n+1) ${pm(d)} for n &gt; 1`;
+    return {
+      type:'mc',
+      prompt:`A table gives ${rows} for the sequence ${label}(n).`,
+      sub:`Which is the correct RECURSIVE rule?`,
+      options: shuffle([
+        {text:correct, correct:true},
+        {text:wrong1, correct:false},
+        {text:wrong2, correct:false},
+        {text:wrong3, correct:false},
+      ]),
+      explanation:`${label}(1) = ${f1} is the starting term, and each term is the previous one plus the common difference, ${d}: ${label}(n) = ${label}(n&minus;1) ${pm(d)}.`
+    };
+  },
+  // table with gaps -> extrapolate using the rate (e.g. "miles walked by day 16")
+  function(){
+    const rate = choice([2,3,4,5,6]);
+    const step = choice([2,2,3]); // the table shows every 2nd (or 3rd) value, like the exam's "day 2, 4, 6, 8, 10"
+    const thing = choice([
+      {subject:'Alyssa', verb:'walked', unit:'miles', noun:'distance', timeUnit:'day'},
+      {subject:'Marcus', verb:'saved', unit:'dollars', noun:'total saved', timeUnit:'week'},
+      {subject:'Priya', verb:'read', unit:'pages', noun:'pages read', timeUnit:'day'},
+    ]);
+    const shownN = [1,2,3,4,5].map(i => i*step);
+    const rows = shownN.map(n => `${thing.timeUnit} ${n}: ${rate*n} ${thing.unit}`).join(', ');
+    const targetN = shownN[shownN.length-1] + step*choice([2,3]);
+    const answer = rate*targetN;
+    return {
+      type:'numeric',
+      prompt:`${thing.subject} ${thing.verb} this many ${thing.unit} in total, by ${thing.timeUnit}: ${rows}.`,
+      sub:`If this rate continues, what is the total by ${thing.timeUnit} ${targetN}?`,
+      answer:[String(answer)],
+      explanation:`The rate is ${rate} ${thing.unit} per ${thing.timeUnit} (check: ${thing.timeUnit} ${shownN[0]} &rarr; ${rate*shownN[0]}, ${thing.timeUnit} ${shownN[1]} &rarr; ${rate*shownN[1]}, etc.). By ${thing.timeUnit} ${targetN}: ${rate} &times; ${targetN} = ${answer}.`
     };
   },
 ];
@@ -640,6 +710,106 @@ const boss3Generators = [
       explanation:`The boundary point belongs to whichever piece's inequality includes "equals" (&le; or &ge;). Here that's ${includedInFirst ? 'the first' : 'the second'} piece.`
     };
   },
+  // harder absolute value equation: a|bx + c| (+k) = target, with a coefficient on x inside
+  function(){
+    const b = choice([-5,-4,-3,-2,2,3,4,5]);
+    const c0 = randInt(-4, 4);
+    const d0 = randInt(1, 4);
+    const c = b * c0;
+    const D = Math.abs(b) * d0;
+    const sol1 = d0 - c0;   // from bx + c = D
+    const sol2 = -d0 - c0;  // from bx + c = -D
+    const a = choice([-5,-4,-3,-2,-1,1,2,3,4,5]);
+    const k = Math.random() < 0.7 ? 0 : choice([-4,-3,-2,-1,1,2,3,4]);
+    const target = a * D + k;
+    const innerStr = c === 0 ? `${b}x` : `${b}x ${c>=0?'+':'&minus;'} ${Math.abs(c)}`;
+    const aStr = a === 1 ? '' : (a === -1 ? '&minus;' : a);
+    const eq = `${aStr}|${innerStr}|${k !== 0 ? ` ${k>=0?'+':'&minus;'} ${Math.abs(k)}` : ''} = ${target}`;
+    const sols = [sol1, sol2].sort((x,y) => x-y);
+    return {
+      type:'numeric',
+      prompt:`Solve: ${eq}`,
+      sub:`Enter both solutions separated by a comma, in either order`,
+      answerSet:[sols[0], sols[1]],
+      explanation:`Isolate the absolute value first${k !== 0 ? ` (undo the ${k>=0?'+':'&minus;'} ${Math.abs(k)})` : ''}, then divide by ${a}: |${innerStr}| = ${D}. So ${innerStr} = ${D} or ${innerStr} = ${-D}; solving each equation for x gives x = ${sol1} or x = ${sol2}.`
+    };
+  },
+  // transformation description: how does g(x) = |x - h| + k relate to f(x) = |x|?
+  function(){
+    const h = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    const k = choice([-6,-5,-4,-3,-2,-1,1,2,3,4,5,6]);
+    const hDir = h > 0 ? `right ${h} units` : `left ${Math.abs(h)} units`;
+    const kDir = k > 0 ? `up ${k} units` : `down ${Math.abs(k)} units`;
+    const correct = `Shift ${hDir} and ${kDir}`;
+    const wrong1 = `Shift ${h>0 ? `left ${h} units` : `right ${Math.abs(h)} units`} and ${kDir}`;
+    const wrong2 = `Shift ${hDir} and ${k>0 ? `down ${k} units` : `up ${Math.abs(k)} units`}`;
+    const wrong3 = `Stretch the graph vertically by a factor of ${Math.abs(h)}`;
+    const hStr = h >= 0 ? `x &minus; ${h}` : `x + ${-h}`;
+    return {
+      type:'mc',
+      prompt:`How does the graph of g(x) = |${hStr}| ${k>=0?'+':'&minus;'} ${Math.abs(k)} relate to the graph of f(x) = |x|?`,
+      sub:'',
+      options: shuffle([
+        {text:correct, correct:true},
+        {text:wrong1, correct:false},
+        {text:wrong2, correct:false},
+        {text:wrong3, correct:false},
+      ]),
+      explanation:`g(x) = |x &minus; h| + k shifts f(x) = |x| by h units horizontally and k units vertically. Here h = ${h}, so it shifts ${hDir}; k = ${k}, so it shifts ${kDir}.`
+    };
+  },
+  // slope (steepness) of one branch of f(x) = a|x-h|+k
+  function(){
+    const h = choice([-4,-3,-2,-1,0,1,2,3,4]);
+    const k = choice([-4,-3,-2,-1,0,1,2,3,4]);
+    const a = choice([1,2,3,4,-1,-2,-3,-4]);
+    const askRight = Math.random() < 0.5;
+    const hStr = h === 0 ? 'x' : (h > 0 ? `x &minus; ${h}` : `x + ${-h}`);
+    const slope = askRight ? a : -a;
+    return {
+      type:'numeric',
+      prompt:`f(x) = ${a===1?'':a===-1?'&minus;':a}|${hStr}| ${k>=0?'+':'&minus;'} ${Math.abs(k)}`,
+      sub:`What is the slope of the ${askRight ? 'right' : 'left'} branch (where x ${askRight ? '&ge;' : '<'} ${h})?`,
+      answer:[String(slope)],
+      explanation:`For f(x) = a|x &minus; h| + k, the right branch (x &ge; h) has slope a, and the left branch has slope &minus;a. Here a = ${a}, so the ${askRight ? 'right' : 'left'} branch has slope ${slope}.`
+    };
+  },
+  // evaluate a three-piece function (constant / linear / linear-or-identity), like the exam's graphing problem
+  function(){
+    const b1 = choice([-5,-4,-3,-2,-1]);
+    const b2 = choice([3,4,5,6]);
+    const leftConst = randInt(-5, 5);
+    const midM = choice([1,2,-1,-2,3,-3]);
+    const midB = randInt(-4, 4);
+    const rightIsIdentity = Math.random() < 0.5;
+    const rightM = rightIsIdentity ? 1 : choice([2,-1,3]);
+    const rightB = rightIsIdentity ? 0 : randInt(1,5);
+    const region = choice(['left','mid','right']);
+    let x, val, reason;
+    if (region === 'left'){
+      x = b1 - randInt(1,4);
+      val = leftConst;
+      reason = `Since ${x} < ${b1}, use the first piece: f(${x}) = ${leftConst}.`;
+    } else if (region === 'mid'){
+      x = randInt(b1, b2);
+      val = midM*x + midB;
+      reason = `Since ${b1} &le; ${x} &le; ${b2}, use the middle piece: f(${x}) = ${midM}(${x}) ${midB>=0?'+':'&minus;'} ${Math.abs(midB)} = ${val}.`;
+    } else {
+      x = b2 + randInt(1,4);
+      val = rightM*x + rightB;
+      reason = rightIsIdentity
+        ? `Since ${x} > ${b2}, use the last piece: f(${x}) = x = ${val}.`
+        : `Since ${x} > ${b2}, use the last piece: f(${x}) = ${rightM}(${x}) ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)} = ${val}.`;
+    }
+    const rightPieceStr = rightIsIdentity ? 'x' : `${rightM}x ${rightB>=0?'+':'&minus;'} ${Math.abs(rightB)}`;
+    return {
+      type:'numeric',
+      prompt:`f(x) = ${leftConst} if x < ${b1}; f(x) = ${midM}x ${midB>=0?'+':'&minus;'} ${Math.abs(midB)} if ${b1} &le; x &le; ${b2}; f(x) = ${rightPieceStr} if x > ${b2}`,
+      sub:`What is f(${x})?`,
+      answer:[String(val)],
+      explanation: reason
+    };
+  },
 ];
 
 const bosses = [
@@ -664,7 +834,7 @@ function startGame(){
     totalCount: 0,
     currentQuestion: null,
     answered: false,
-    usedGeneratorIdx: shuffle([0,1,2,3,4]),
+    usedGeneratorIdx: shuffle([...Array(bosses[0].generators.length).keys()]),
     usedPointer: 0,
   };
   showScreen('screen-game');
@@ -808,7 +978,7 @@ function resolveAnswer(isCorrect){
         state.bossIndex++;
         state.bossHP = BOSS_MAX_HP;
         state.bossQuestionNum = 0;
-        state.usedGeneratorIdx = shuffle([0,1,2,3,4]);
+        state.usedGeneratorIdx = shuffle([...Array(bosses[state.bossIndex].generators.length).keys()]);
         state.usedPointer = 0;
         renderBossHUD();
         nextQuestion();
