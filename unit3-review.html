@@ -329,41 +329,102 @@ function shuffle(arr){
 --------------------------------------------------------- */
 
 // ---------- BOSS 1: Correlation Serpent (Module 6) ----------
+// A "line of fit" equation here is y = mx + b, with m either a whole number
+// or a simple fraction (num/den). x is usually chosen as a multiple of den
+// so the predicted value comes out whole -- mental-math friendly, like the
+// in-class practice, with an occasional half-step thrown in (the exam itself
+// allows decimals "just this once, as a treat").
+function randomLine(){
+  const useFraction = Math.random() < 0.4;
+  if (useFraction){
+    const dens = [2,2,3,3,4];
+    const den = choice(dens);
+    let num = choice([1,2,3].filter(n => n !== den));
+    if (Math.random() < 0.3) num = -num;
+    const b = randInt(-8, 8);
+    const mVal = num / den;
+    const mDisp = `${num < 0 ? '&minus;' : ''}${Math.abs(num)}/${den}`;
+    return { mVal, mDisp, den, b, eq: `y = (${mDisp})x ${b>=0?'+':'&minus;'} ${Math.abs(b)}` };
+  }
+  const m = choice([2,3,4,5,-2,-3,-4]);
+  const b = randInt(-8, 8);
+  return { mVal: m, mDisp: String(m), den: 1, b, eq: `y = ${m}x ${b>=0?'+':'&minus;'} ${Math.abs(b)}` };
+}
+function pickX(line){
+  // usually a multiple of the denominator so y comes out whole; sometimes not.
+  const wantWhole = Math.random() < 0.8;
+  const mult = randInt(-6, 6) || 2;
+  let x = wantWhole ? mult * line.den : randInt(-10, 10);
+  if (x === 0) x = line.den || 1;
+  return x;
+}
+function fmtNum(n){
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+}
+
 const boss1Generators = [
-  // residual calculation
+  // find the predicted y-value from the line of fit (direct plug-in, like filling the table)
   function(){
-    const yPred = randInt(10, 60);
-    const diff = choice([-8,-6,-5,-4,-3,-2,2,3,4,5,6,8]);
-    const yObs = yPred + diff;
-    const residual = yObs - yPred;
+    const line = randomLine();
+    const x = pickX(line);
+    const predicted = line.mVal * x + line.b;
     return {
       type:'numeric',
-      prompt:`A line of fit predicts y&#770; = ${yPred} for a certain x. The actual observed value is y = ${yObs}.`,
-      sub:`What is the residual?`,
-      answer:[String(residual)],
-      explanation:`Residual = y_observed &minus; y_predicted = ${yObs} &minus; ${yPred} = ${residual}.`
+      prompt:`A line of fit is given by ${line.eq}.`,
+      sub:`What is the predicted y-value when x = ${x}?`,
+      answer:[fmtNum(predicted)],
+      explanation:`Plug in x = ${x}: y = (${line.mDisp})(${x}) ${line.b>=0?'+':'&minus;'} ${Math.abs(line.b)} = ${fmtNum(predicted)}.`
     };
   },
-  // residual sign / meaning
+  // given the line AND the observed value, find the residual
   function(){
-    const positive = Math.random() < 0.5;
-    const yPred = randInt(20, 50);
-    const diff = positive ? randInt(2,9) : -randInt(2,9);
-    const yObs = yPred + diff;
+    const line = randomLine();
+    const x = pickX(line);
+    const predicted = line.mVal * x + line.b;
+    const diff = choice([-4,-3,-2,-1,1,2,3,4]);
+    const observed = predicted + diff;
+    const residual = observed - predicted;
     return {
-      type:'mc',
-      prompt:`A data point has an observed value of ${yObs} and the line of fit predicts ${yPred}.`,
-      sub:`What does the sign of the residual tell you?`,
-      options: shuffle([
-        {text: positive ? 'The point lies above the line of fit' : 'The point lies below the line of fit', correct:true},
-        {text: positive ? 'The point lies below the line of fit' : 'The point lies above the line of fit', correct:false},
-        {text:'The correlation is negative', correct:false},
-        {text:'The point lies exactly on the line', correct:false},
-      ]),
-      explanation:`Residual = observed &minus; predicted = ${yObs} &minus; ${yPred} = ${diff}. A ${positive ? 'positive' : 'negative'} residual means the actual point sits ${positive ? 'above' : 'below'} the line of fit.`
+      type:'numeric',
+      prompt:`A line of fit is given by ${line.eq}. At x = ${x}, the observed y-value is ${fmtNum(observed)}.`,
+      sub:`What is the residual?`,
+      answer:[fmtNum(residual)],
+      explanation:`Predicted: y = (${line.mDisp})(${x}) ${line.b>=0?'+':'&minus;'} ${Math.abs(line.b)} = ${fmtNum(predicted)}. Residual = observed &minus; predicted = ${fmtNum(observed)} &minus; ${fmtNum(predicted)} = ${fmtNum(residual)}.`
     };
   },
-  // describing correlation: strength & direction
+  // reverse: given the line and the residual, find the observed value
+  function(){
+    const line = randomLine();
+    const x = pickX(line);
+    const predicted = line.mVal * x + line.b;
+    const residual = choice([-4,-3,-2,-1,1,2,3,4]);
+    const observed = predicted + residual;
+    return {
+      type:'numeric',
+      prompt:`A line of fit is given by ${line.eq}. At x = ${x}, the residual for a data point is ${residual}.`,
+      sub:`What is the observed y-value at that point?`,
+      answer:[fmtNum(observed)],
+      explanation:`Predicted: y = (${line.mDisp})(${x}) ${line.b>=0?'+':'&minus;'} ${Math.abs(line.b)} = ${fmtNum(predicted)}. Since residual = observed &minus; predicted, observed = predicted + residual = ${fmtNum(predicted)} + ${residual} = ${fmtNum(observed)}.`
+    };
+  },
+  // both at once: predicted value, then residual (fixed order -- matches filling two table rows)
+  function(){
+    const line = randomLine();
+    const x = pickX(line);
+    const predicted = line.mVal * x + line.b;
+    const diff = choice([-4,-3,-2,-1,1,2,3,4]);
+    const observed = predicted + diff;
+    const residual = observed - predicted;
+    const a1 = fmtNum(predicted), a2 = fmtNum(residual);
+    return {
+      type:'numeric',
+      prompt:`A line of fit is given by ${line.eq}. At x = ${x}, the observed y-value is ${fmtNum(observed)}.`,
+      sub:`Enter the predicted value, then the residual, separated by a comma (e.g. "5, -1")`,
+      answer:[`${a1}, ${a2}`, `${a1},${a2}`],
+      explanation:`Predicted: y = (${line.mDisp})(${x}) ${line.b>=0?'+':'&minus;'} ${Math.abs(line.b)} = ${a1}. Residual = observed &minus; predicted = ${fmtNum(observed)} &minus; ${a1} = ${a2}.`
+    };
+  },
+  // describing correlation: strength & direction (still part of the unit, lower weight)
   function(){
     const scenarios = [
       {desc:'As the temperature goes up, ice cream sales go up, and the points cluster tightly along a line.', ans:'Strong, positive'},
@@ -381,44 +442,6 @@ const boss1Generators = [
       sub:`How would you describe this correlation (strength and direction)?`,
       options: shuffle([{text:s.ans, correct:true}, ...wrongs.map(w => ({text:w, correct:false}))]),
       explanation:`This matches: ${s.ans}.`
-    };
-  },
-  // residual plot interpretation
-  function(){
-    const goodFit = Math.random() < 0.5;
-    return {
-      type:'mc',
-      prompt: goodFit
-        ? 'A residual plot shows points scattered randomly above and below the zero line, with no obvious pattern.'
-        : 'A residual plot shows points that form a clear curve (like a U-shape) instead of being randomly scattered.',
-      sub:'What does this residual plot tell you about the line of fit?',
-      options: shuffle([
-        {text: goodFit ? 'A linear model is a good fit for the data' : 'A linear model is NOT a good fit for the data', correct:true},
-        {text: goodFit ? 'A linear model is NOT a good fit for the data' : 'A linear model is a good fit for the data', correct:false},
-        {text:'The correlation coefficient must be negative', correct:false},
-        {text:'The data has no correlation at all', correct:false},
-      ]),
-      explanation: goodFit
-        ? 'Random scatter around zero with no pattern means the linear model captures the trend well.'
-        : 'A curved pattern in the residuals means the data has a shape the line is missing &mdash; linear isn’t the right model.'
-    };
-  },
-  // interpreting slope in context
-  function(){
-    const slope = choice([2,3,4,5,10]);
-    const unit = choice(['dollars','minutes','pages','points']);
-    const xUnit = choice(['hour','week','day']);
-    return {
-      type:'mc',
-      prompt:`A line of fit is given by y&#770; = ${slope}x + 20, where x is the number of ${xUnit}s and y is measured in ${unit}.`,
-      sub:'What does the slope mean in context?',
-      options: shuffle([
-        {text:`For each additional ${xUnit}, y&#770; increases by about ${slope} ${unit}`, correct:true},
-        {text:`For each additional ${xUnit}, y&#770; decreases by about ${slope} ${unit}`, correct:false},
-        {text:`When x = 0, y&#770; is about ${slope} ${unit}`, correct:false},
-        {text:`The total number of ${unit} is always ${slope}`, correct:false},
-      ]),
-      explanation:`The slope is the rate of change: y&#770; goes up by about ${slope} ${unit} for every 1 ${xUnit} increase in x.`
     };
   },
 ];
