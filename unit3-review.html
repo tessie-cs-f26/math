@@ -244,7 +244,7 @@
   <!-- GAME SCREEN -->
   <div class="card hidden" id="screen-game">
     <div id="hud">
-      <div class="lives" id="lives-display"></div>
+      <div class="lives" id="progress-display"></div>
       <div class="score-pill" id="score-display">Score: 0</div>
     </div>
     <div class="boss-wrap">
@@ -270,24 +270,24 @@
   <div class="card hidden" id="screen-win">
     <div class="big-emoji">🏆</div>
     <h1 class="center">Unit 3: Cleared!</h1>
-    <p class="center muted">All three bosses defeated. Nice review run.</p>
+    <p class="center muted">80%+ overall &mdash; nice review run.</p>
     <div class="stat-grid">
       <div class="stat-box"><b id="win-score">0</b><span>Score</span></div>
       <div class="stat-box"><b id="win-accuracy">0%</b><span>Accuracy</span></div>
-      <div class="stat-box"><b id="win-lives">0</b><span>Lives left</span></div>
+      <div class="stat-box"><b id="win-correct">0/0</b><span>Correct</span></div>
     </div>
     <button class="btn-primary" onclick="startGame()">Play Again</button>
   </div>
 
-  <!-- LOSE SCREEN -->
+  <!-- RETRY SCREEN -->
   <div class="card hidden" id="screen-lose">
-    <div class="big-emoji">💀</div>
-    <h1 class="center">Out of Lives</h1>
+    <div class="big-emoji">📚</div>
+    <h1 class="center">So Close!</h1>
     <p class="center muted" id="lose-text"></p>
     <div class="stat-grid">
       <div class="stat-box"><b id="lose-score">0</b><span>Score</span></div>
       <div class="stat-box"><b id="lose-accuracy">0%</b><span>Accuracy</span></div>
-      <div class="stat-box"><b id="lose-boss">1</b><span>Boss reached</span></div>
+      <div class="stat-box"><b id="lose-correct">0/0</b><span>Correct</span></div>
     </div>
     <button class="btn-primary" onclick="startGame()">Try Again</button>
   </div>
@@ -303,8 +303,9 @@
    ========================================================= */
 
 const BOSS_MAX_HP = 100;
-const DAMAGE_PER_CORRECT = 26; // ~4 correct hits to defeat a boss
-const START_LIVES = 3;
+const QUESTIONS_PER_BOSS = 5;
+const DAMAGE_PER_CORRECT = BOSS_MAX_HP / QUESTIONS_PER_BOSS; // each boss is always exactly 5 questions
+const WIN_ACCURACY = 0.8; // score 80%+ overall across all 15 questions to clear the review
 
 let state = null;
 
@@ -337,9 +338,10 @@ function shuffle(arr){
 function randomLine(){
   const useFraction = Math.random() < 0.4;
   if (useFraction){
-    const dens = [2,2,3,3,4];
-    const den = choice(dens);
-    let num = choice([1,2,3].filter(n => n !== den));
+    // numerator/denominator pairs that are already in lowest terms
+    const pairs = [[1,2],[1,3],[2,3],[1,4],[3,4]];
+    const [num0, den] = choice(pairs);
+    let num = num0;
     if (Math.random() < 0.3) num = -num;
     const b = randInt(-8, 8);
     const mVal = num / den;
@@ -656,7 +658,7 @@ function startGame(){
   state = {
     bossIndex: 0,
     bossHP: BOSS_MAX_HP,
-    lives: START_LIVES,
+    bossQuestionNum: 0, // 0-based count of questions answered for the current boss
     score: 0,
     correctCount: 0,
     totalCount: 0,
@@ -678,12 +680,13 @@ function renderBossHUD(){
   bar.style.width = Math.max(state.bossHP,0) + '%';
   bar.className = 'hp-inner ' + boss.hpClass;
   document.getElementById('boss-title').textContent = boss.name;
-  renderLives();
+  renderProgress();
   document.getElementById('score-display').textContent = `Score: ${state.score}`;
 }
 
-function renderLives(){
-  document.getElementById('lives-display').textContent = '❤️'.repeat(state.lives) + '🖤'.repeat(START_LIVES - state.lives);
+function renderProgress(){
+  document.getElementById('progress-display').textContent =
+    `Question ${state.bossQuestionNum + 1} of ${QUESTIONS_PER_BOSS}`;
 }
 
 function nextQuestion(){
@@ -779,6 +782,7 @@ function resolveAnswer(isCorrect){
   const fb = document.getElementById('feedback');
   const boss = bosses[state.bossIndex];
   state.totalCount++;
+  state.bossQuestionNum++;
 
   if (isCorrect){
     state.correctCount++;
@@ -787,24 +791,23 @@ function resolveAnswer(isCorrect){
     fb.className = 'ok';
     fb.innerHTML = `✅ Correct! ${boss.name} takes a hit.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
   } else {
-    state.lives--;
     fb.className = 'bad';
-    fb.innerHTML = `❌ Not quite.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
+    fb.innerHTML = `❌ Not quite. ${boss.name} shrugs it off.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
   }
 
   renderBossHUD();
   fb.style.display = 'block';
   document.getElementById('next-btn').style.display = 'block';
 
-  if (state.lives <= 0){
-    document.getElementById('next-btn').onclick = () => endGame(false);
-  } else if (state.bossHP <= 0){
+  const bossDone = state.bossQuestionNum >= QUESTIONS_PER_BOSS;
+  if (bossDone){
     document.getElementById('next-btn').onclick = () => {
       if (state.bossIndex >= bosses.length - 1){
-        endGame(true);
+        endGame();
       } else {
         state.bossIndex++;
         state.bossHP = BOSS_MAX_HP;
+        state.bossQuestionNum = 0;
         state.usedGeneratorIdx = shuffle([0,1,2,3,4]);
         state.usedPointer = 0;
         renderBossHUD();
@@ -816,18 +819,21 @@ function resolveAnswer(isCorrect){
   }
 }
 
-function endGame(won){
+function endGame(){
   const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
+  const won = state.totalCount > 0 && (state.correctCount / state.totalCount) >= WIN_ACCURACY;
+  const correctFrac = `${state.correctCount}/${state.totalCount}`;
   if (won){
     document.getElementById('win-score').textContent = state.score;
     document.getElementById('win-accuracy').textContent = accuracy + '%';
-    document.getElementById('win-lives').textContent = state.lives;
+    document.getElementById('win-correct').textContent = correctFrac;
     showScreen('screen-win');
   } else {
     document.getElementById('lose-score').textContent = state.score;
     document.getElementById('lose-accuracy').textContent = accuracy + '%';
-    document.getElementById('lose-boss').textContent = (state.bossIndex+1) + ' / ' + bosses.length;
-    document.getElementById('lose-text').textContent = `${bosses[state.bossIndex].name} got the better of you this time.`;
+    document.getElementById('lose-correct').textContent = correctFrac;
+    document.getElementById('lose-text').textContent =
+      `You need 80% overall (12 of 15) to clear the review &mdash; you got ${correctFrac}. Give it another run!`;
     showScreen('screen-lose');
   }
 }
