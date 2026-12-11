@@ -190,6 +190,37 @@
     text-align:center;
   }
   .qtable th{ background:#eef1f6; color:var(--ink); }
+  .missed-wrap{
+    text-align:left;
+    margin:14px 0 4px;
+    max-height:320px;
+    overflow-y:auto;
+    border-top:1px solid #eee;
+    padding-top:12px;
+  }
+  .missed-heading{
+    font-size:16px;
+    margin:16px 0 4px;
+    color:var(--ink);
+  }
+  .missed-item{
+    background:#fef8f6;
+    border-left:4px solid var(--red);
+    border-radius:8px;
+    padding:10px 14px;
+    margin-bottom:10px;
+  }
+  .missed-tag{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--red-dark);
+    font-weight:700;
+    margin-bottom:4px;
+  }
+  .missed-prompt{ font-weight:700; margin-bottom:4px; font-size:15px; }
+  .missed-sub{ font-size:13px; color:var(--sub); margin-bottom:6px; }
+  .missed-explain{ font-size:13px; color:var(--ink); }
   .options{
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -309,6 +340,10 @@
       <div class="stat-box"><b id="win-accuracy">0%</b><span>Accuracy</span></div>
       <div class="stat-box"><b id="win-correct">0/0</b><span>Correct</span></div>
     </div>
+    <div class="hidden" id="win-missed-section">
+      <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
+      <div class="missed-wrap" id="win-missed-list"></div>
+    </div>
     <button class="btn-primary" onclick="startGame()">Play Again</button>
   </div>
 
@@ -322,6 +357,10 @@
       <div class="stat-box"><b id="lose-score">0</b><span>Score</span></div>
       <div class="stat-box"><b id="lose-accuracy">0%</b><span>Accuracy</span></div>
       <div class="stat-box"><b id="lose-correct">0/0</b><span>Correct</span></div>
+    </div>
+    <div class="hidden" id="lose-missed-section">
+      <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
+      <div class="missed-wrap" id="lose-missed-list"></div>
     </div>
     <button class="btn-primary" onclick="startGame()">Try Again</button>
   </div>
@@ -901,6 +940,7 @@ function startGame(){
     lastGenIdx: null,       // generator index used for the question just shown
     missedGenIdx: null,     // generator index of the one question missed in the first 5 (if any)
     forceGenIdx: null,      // when set, nextQuestion must use this generator (for the tie-breaker)
+    missedQuestions: [],    // every question answered wrong this run, for the end-of-game review list
     score: 0,
     correctCount: 0,
     totalCount: 0,
@@ -1049,6 +1089,12 @@ function resolveAnswer(isCorrect){
     fb.className = 'bad';
     fb.innerHTML = `❌ Not quite. ${boss.name} shrugs it off.<br><span class="muted">${state.currentQuestion.explanation}</span>`;
     if (!wasTiebreaker) state.missedGenIdx = state.lastGenIdx;
+    state.missedQuestions.push({
+      bossName: boss.name,
+      prompt: state.currentQuestion.prompt,
+      sub: state.currentQuestion.sub || '',
+      explanation: state.currentQuestion.explanation,
+    });
   }
 
   // First 5 questions: 5/5 or <=3/5 settle the round right away; exactly 4/5
@@ -1123,6 +1169,7 @@ function endGame(){
     document.getElementById('win-score').textContent = state.score;
     document.getElementById('win-accuracy').textContent = accuracy + '%';
     document.getElementById('win-correct').textContent = correctFrac;
+    renderMissedReview('win');
     showScreen('screen-win');
   } else {
     document.getElementById('lose-boss-summary').innerHTML = summaryHTML;
@@ -1131,8 +1178,27 @@ function endGame(){
     document.getElementById('lose-correct').textContent = correctFrac;
     document.getElementById('lose-text').innerHTML =
       `You defeated ${defeatedCount} of ${bosses.length} bosses &mdash; review the ones that got away and try again!`;
+    renderMissedReview('lose');
     showScreen('screen-lose');
   }
+}
+
+function renderMissedReview(prefix){
+  const section = document.getElementById(`${prefix}-missed-section`);
+  const list = document.getElementById(`${prefix}-missed-list`);
+  if (!state.missedQuestions.length){
+    section.classList.add('hidden');
+    return;
+  }
+  list.innerHTML = state.missedQuestions.map(m => `
+    <div class="missed-item">
+      <div class="missed-tag">${m.bossName}</div>
+      <div class="missed-prompt">${m.prompt}</div>
+      ${m.sub ? `<div class="missed-sub">${m.sub}</div>` : ''}
+      <div class="missed-explain">✅ ${m.explanation}</div>
+    </div>
+  `).join('');
+  section.classList.remove('hidden');
 }
 
 document.getElementById('numeric-input').addEventListener('keydown', function(e){
