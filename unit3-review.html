@@ -142,9 +142,10 @@
     border-radius:999px 0 0 999px;
     transition:width .35s ease;
   }
-  .hp-b1{ background:linear-gradient(90deg,#4299e1,var(--accent)); }
-  .hp-b2{ background:linear-gradient(90deg,#e9b949,var(--gold)); }
-  .hp-b3{ background:linear-gradient(90deg,#e05c54,var(--red)); }
+  .hp-green{ background:linear-gradient(90deg,#4caf50,#7fd858); }
+  .hp-yellow{ background:linear-gradient(90deg,#e9b949,var(--gold)); }
+  .hp-orange{ background:linear-gradient(90deg,#e58a2a,#f0a53f); }
+  .hp-red{ background:linear-gradient(90deg,#e05c54,var(--red)); }
 
   /* ---- question ---- */
   #prompt{
@@ -404,7 +405,18 @@ const BASE_QUESTIONS = 5; // each boss asks 5 questions; a single miss earns a 6
 
 let state = null;
 
+const STUDENT_NAMES = ['Ariana','Auspicious','Anika','Anjali','Sejal','Max','Mako','Circle','Jack','Ben','Neel','Keanu','Grant'];
 function randInt(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+function ordinal(n){ // 3 -> "3rd", 4 -> "4th", 11 -> "11th", 21 -> "21st"
+  const n100 = n % 100;
+  if (n100 >= 11 && n100 <= 13) return n + 'th';
+  switch (n % 10) {
+    case 1: return n + 'st';
+    case 2: return n + 'nd';
+    case 3: return n + 'rd';
+    default: return n + 'th';
+  }
+}
 function pm(n){ return (n >= 0 ? '+' : '&minus;') + ' ' + Math.abs(n); } // "+ 4" or "&minus; 4", for safely inserting a signed number after a term
 function choice(arr){ return arr[randInt(0, arr.length - 1)]; }
 function shuffle(arr){
@@ -607,7 +619,7 @@ const boss2Generators = [
     return {
       type:'numeric',
       prompt:`f(1) = ${c}, f(n) = f(n&minus;1) ${pm(d)} for n &ge; 2`,
-      sub:`What is f(${n})?`,
+      sub:`What is the ${ordinal(n)} term of the sequence?`,
       answer:[String(term)],
       explanation:`Starting at f(1) = ${c}, add ${d} a total of ${n-1} time(s): ${c} ${d>=0?'+':'&minus;'} ${Math.abs(d)}&times;${n-1} = ${term}.`
     };
@@ -621,7 +633,7 @@ const boss2Generators = [
     return {
       type:'numeric',
       prompt:`f(n) = ${f1} ${pm(d)}(n&minus;1)`,
-      sub:`What is f(${n})?`,
+      sub:`What is the ${ordinal(n)} term of the sequence?`,
       answer:[String(term)],
       explanation:`f(${n}) = ${f1} ${pm(d)}(${n}&minus;1) = ${f1} ${pm(d)}(${n-1}) = ${term}.`
     };
@@ -650,27 +662,6 @@ const boss2Generators = [
         {text:wrong3, correct:false},
       ]),
       explanation:`f(1) = ${start} (the starting amount) and the common difference is ${d} per week, so f(n) = ${start} ${pm(d)}(n&minus;1).`
-    };
-  },
-  // recursive vs explicit identification
-  function(){
-    const isRecursive = Math.random() < 0.5;
-    const c = randInt(1,9);
-    const d = avoidEqual(c, [2,3,4,5]);
-    const formula = isRecursive
-      ? `f(1) = ${c}, f(n) = f(n&minus;1) + ${d}`
-      : `f(n) = ${c} + ${d}(n&minus;1)`;
-    return {
-      type:'mc',
-      prompt:`Look at this formula: ${formula}`,
-      sub:'Is this written recursively or explicitly?',
-      options: shuffle([
-        {text:'Recursive', correct:isRecursive},
-        {text:'Explicit', correct:!isRecursive},
-      ]),
-      explanation: isRecursive
-        ? 'It defines each term using the previous term (f(n&minus;1)), which is the recursive form.'
-        : 'It computes any term directly from n without referencing a previous term, which is the explicit form.'
     };
   },
   // find common difference from two terms
@@ -724,10 +715,11 @@ const boss2Generators = [
     const rate = choice([2,3,4,5,6]);
     const step = choice([2,2,3]); // the table shows every 2nd (or 3rd) value, like the exam's "day 2, 4, 6, 8, 10"
     const thing = choice([
-      {subject:'Alyssa', verb:'walked', unit:'miles', noun:'distance', timeUnit:'day'},
-      {subject:'Marcus', verb:'saved', unit:'dollars', noun:'total saved', timeUnit:'week'},
-      {subject:'Priya', verb:'read', unit:'pages', noun:'pages read', timeUnit:'day'},
+      {verb:'walked', unit:'miles', noun:'distance', timeUnit:'day'},
+      {verb:'saved', unit:'dollars', noun:'total saved', timeUnit:'week'},
+      {verb:'read', unit:'pages', noun:'pages read', timeUnit:'day'},
     ]);
+    thing.subject = choice(STUDENT_NAMES);
     const shownN = [1,2,3,4,5].map(i => i*step);
     const table = renderTable([cap(thing.timeUnit), cap(thing.noun)], shownN.map(n => [n, `${rate*n} ${thing.unit}`]));
     const targetN = shownN[shownN.length-1] + step*choice([2,3]);
@@ -963,9 +955,9 @@ const boss3Generators = [
 ];
 
 const bosses = [
-  { key:'b1', name:'The Correlation Serpent', generators: boss1Generators, hpClass:'hp-b1' },
-  { key:'b2', name:'The Sequence Golem', generators: boss2Generators, hpClass:'hp-b2' },
-  { key:'b3', name:'The Piecewise Hydra', generators: boss3Generators, hpClass:'hp-b3' },
+  { key:'b1', name:'The Correlation Serpent', generators: boss1Generators },
+  { key:'b2', name:'The Sequence Golem', generators: boss2Generators },
+  { key:'b3', name:'The Piecewise Hydra', generators: boss3Generators },
 ];
 
 function showScreen(id){
@@ -1005,7 +997,9 @@ function renderBossHUD(){
   document.getElementById('boss-hp-text').textContent = `${Math.max(state.bossHP,0)} / ${BOSS_MAX_HP} HP`;
   const bar = document.getElementById('hp-bar');
   bar.style.width = Math.max(state.bossHP,0) + '%';
-  bar.className = 'hp-inner ' + boss.hpClass;
+  const hits = state.bossCorrect;
+  const hpColorClass = hits >= 4 ? 'hp-red' : hits === 3 ? 'hp-orange' : hits === 2 ? 'hp-yellow' : 'hp-green';
+  bar.className = 'hp-inner ' + hpColorClass;
   document.getElementById('boss-title').textContent = boss.name;
   document.getElementById('score-display').textContent = `Score: ${state.score}`;
 }
