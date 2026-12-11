@@ -323,7 +323,8 @@
       <div class="topic-row"><div class="topic-icon b2">🧩</div><div class="topic-text"><b>Boss 2: The Sequence Golem</b><span>Module 7 &ndash; arithmetic sequences, recursive &amp; explicit formulas</span></div></div>
       <div class="topic-row"><div class="topic-icon b3">🐍</div><div class="topic-text"><b>Boss 3: The Piecewise Hydra</b><span>Module 8 &ndash; absolute value &amp; piecewise functions</span></div></div>
     </div>
-    <button class="btn-primary" onclick="startGame()">Start Battle</button>
+    <div id="name-section" style="margin:14px 0;"></div>
+    <button class="btn-primary" onclick="handleStartClick()">Start Battle</button>
   </div>
 
   <!-- GAME SCREEN -->
@@ -966,6 +967,61 @@ function showScreen(id){
   });
 }
 
+// --- play tracking: who's playing, and a silent log of each game's result ---
+// Paste the Apps Script Web App URL here once it's deployed (see setup notes).
+// Until then this is left blank and logging is a silent no-op.
+const ANALYTICS_URL = '';
+
+function getPlayerName(){
+  try { return (localStorage.getItem('br_playerName') || '').trim(); } catch(e){ return ''; }
+}
+function setPlayerName(n){
+  try { localStorage.setItem('br_playerName', n); } catch(e){}
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function renderNameSection(){
+  const el = document.getElementById('name-section');
+  if (!el) return;
+  const name = getPlayerName();
+  if (name){
+    el.innerHTML = `<span class="muted">Playing as <b>${escapeHtml(name)}</b> &middot; <a href="#" onclick="event.preventDefault(); setPlayerName(''); renderNameSection();">not you?</a></span>`;
+  } else {
+    el.innerHTML =
+      `<label class="muted" for="player-name-input">Your name (so your teacher knows it's you):</label><br>` +
+      `<input id="player-name-input" type="text" placeholder="First name" maxlength="30" style="margin-top:6px;">`;
+  }
+}
+function handleStartClick(){
+  const input = document.getElementById('player-name-input');
+  if (input){
+    const v = input.value.trim();
+    if (v) setPlayerName(v);
+  }
+  startGame();
+}
+function logPlayResult(){
+  if (!ANALYTICS_URL) return; // not configured yet; silently skip
+  try {
+    const payload = {
+      name: getPlayerName() || 'Anonymous',
+      boss1: state.bossResults[0] === 'defeated' ? 'Defeated' : 'Escaped',
+      boss2: state.bossResults[1] === 'defeated' ? 'Defeated' : 'Escaped',
+      boss3: state.bossResults[2] === 'defeated' ? 'Defeated' : 'Escaped',
+      correct: state.correctCount,
+      total: state.totalCount,
+      score: state.score,
+    };
+    fetch(ANALYTICS_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(payload)
+    }).catch(function(){});
+  } catch(e){ /* never let logging break the game */ }
+}
+
 function startGame(){
   state = {
     bossIndex: 0,
@@ -1231,6 +1287,7 @@ function advanceToNextBoss(){
 }
 
 function endGame(){
+  logPlayResult();
   const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
   const correctFrac = `${state.correctCount}/${state.totalCount}`;
   const defeatedCount = state.bossResults.filter(r => r === 'defeated').length;
@@ -1279,6 +1336,7 @@ function renderMissedReview(prefix){
 document.getElementById('numeric-input').addEventListener('keydown', function(e){
   if (e.key === 'Enter') submitNumeric();
 });
+renderNameSection();
 </script>
 </body>
 </html>
