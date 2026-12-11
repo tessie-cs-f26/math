@@ -614,7 +614,7 @@ const boss2Generators = [
   function(){
     const c = randInt(2, 10);
     const d = choice([2,3,4,5,-2,-3,-4]);
-    const n = choice([3,4,5]); // never ask for f(2) -- that's just one add, too easy
+    const n = randInt(6, 8); // further out than f(2) or f(3) -- forces real iteration, not a quick glance
     let term = c;
     for (let i = 1; i < n; i++) term += d;
     return {
@@ -629,7 +629,7 @@ const boss2Generators = [
   function(){
     const f1 = randInt(1, 10);
     const d = avoidEqual(f1, [2,3,5,10,-2,-3,-5]);
-    const n = randInt(3, 6);
+    const n = randInt(6, 8);
     const term = f1 + d * (n - 1);
     return {
       type:'numeric',
@@ -665,18 +665,20 @@ const boss2Generators = [
       explanation:`f(1) = ${start} (the starting amount) and the common difference is ${d} per week, so f(n) = ${start} ${pm(d)}(n&minus;1).`
     };
   },
-  // find common difference from two terms
+  // find common difference from two terms (not adjacent, and not starting at term 1 --
+  // so students have to divide by the gap between indices, not just subtract neighbors)
   function(){
-    const f1 = randInt(1, 15);
+    const fm = randInt(1, 15);
     const d = choice([2,3,4,5,6]);
-    const n = randInt(3,5);
-    const fn = f1 + d*(n-1);
+    const m = randInt(2,3);
+    const n = m + randInt(3,5); // e.g. f(2) and f(6), f(3) and f(7)
+    const fn = fm + d*(n-m);
     return {
       type:'numeric',
-      prompt:`In an arithmetic sequence, f(1) = ${f1} and f(${n}) = ${fn}.`,
+      prompt:`In an arithmetic sequence, f(${m}) = ${fm} and f(${n}) = ${fn}.`,
       sub:'What is the common difference, d?',
       answer:[String(d)],
-      explanation:`f(${n}) &minus; f(1) = ${fn} &minus; ${f1} = ${fn-f1}, spread over ${n-1} step(s), so d = ${fn-f1} &divide; ${n-1} = ${d}.`
+      explanation:`f(${n}) &minus; f(${m}) = ${fn} &minus; ${fm} = ${fn-fm}, spread over ${n-m} step(s), so d = ${fn-fm} &divide; ${n-m} = ${d}.`
     };
   },
   // table of (position, term) -> pick the matching EXPLICIT rule
