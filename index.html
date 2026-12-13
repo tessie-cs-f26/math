@@ -168,8 +168,10 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     return (l[0].s < 0 ? "−" + (-l[0].s) : l[0].s) + " pts";
   }
   function pbTail(p, spec, champName){
+    try {
     var t = pbText(spec); if (!t || (champName && pbNorm(champName) === pbMe())) return;
     var s = document.createElement("span"); s.className = "pb"; s.innerHTML = " · ⭐ Your best: <b>" + t + "</b>"; p.appendChild(s);
+    } catch(e){} // a bad saved score must never hide the champion line
   }
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
   function norm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
