@@ -217,14 +217,54 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   }
   function tpNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
   window.tpRefresh = function(){ if (pending === 0) showPoints(); };
+  // ----- loading the leaderboards -----
+  // All of this page's leaderboards come back in one request (action=tops). If the script is an older
+  // version without that, each game is asked for separately, a few at a time, with one retry.
+  var LB_SHEET = "math", lbWant = [], lbBatch = null, lbQueue = [], lbRunning = 0;
+  function lbFetch(q, ms){
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function(){ ctl.abort(); }, ms) : 0;
+    return fetch(URL + "?" + q + (LB_SHEET ? "&sheet=" + LB_SHEET : ""), ctl ? {signal: ctl.signal} : undefined)
+      .then(function(r){ clearTimeout(t); return r.json(); }, function(e){ clearTimeout(t); throw e; });
+  }
+  function lbPump(){
+    while (lbRunning < 6 && lbQueue.length){
+      var job = lbQueue.shift(); lbRunning++;
+      job().then(function(){}, function(){}).then(function(){ lbRunning--; lbPump(); });
+    }
+  }
+  function lbSingle(game, setting){
+    return new Promise(function(resolve, reject){
+      function attempt(n){
+        lbQueue.push(function(){
+          return lbFetch("action=top&game=" + encodeURIComponent(game) + "&setting=" + encodeURIComponent(setting), 20000).then(resolve, function(e){
+            if (n < 1) attempt(n + 1);
+            else { if (window.console) console.warn("Leaderboard for " + game + " didn't load:", e); reject(e); }
+          });
+        });
+        lbPump();
+      }
+      attempt(0);
+    });
+  }
+  function getTop(game, setting){
+    lbWant.push(game + "|" + setting);
+    // the first call schedules one request for every board asked for during this page load
+    if (!lbBatch) lbBatch = Promise.resolve().then(function(){
+      return lbFetch("action=tops&boards=" + encodeURIComponent(lbWant.join(",")), 25000)
+        .then(function(d){ return d && d.ok && d.boards ? d.boards : null; }, function(){ return null; });
+    });
+    return lbBatch.then(function(b){
+      var d = b && b[game + "|" + setting];
+      return d ? Object.assign({ok: true}, d) : lbSingle(game, setting);
+    });
+  }
   document.querySelectorAll("a.game").forEach(function(a){
     var g = GAMES[a.getAttribute("href")]; if (!g) return;
     var textBox = a.querySelector("span:not(.icon):not(.arrow)"); if (!textBox) return;
     var p = document.createElement("p"); p.className = "champ"; textBox.appendChild(p);
     var spec = LOCAL[a.getAttribute("href")];
     pending++;
-    fetch(URL + "?action=top&sheet=math&game=" + encodeURIComponent(g[0]) + "&setting=" + encodeURIComponent(g[1]))
-      .then(function(r){ return r.json(); }).then(function(d){
+    getTop(g[0], g[1]).then(function(d){
         if (!d || !d.ok){ p.remove(); return; }
         addBoard(d);
         if (!d.top.length){ p.textContent = "🏆 No champ yet"; pbTail(p, spec); return; }
