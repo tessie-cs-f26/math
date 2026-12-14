@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 3 Boss Rush</title>
+<style>
+  :root{
+    --ink:#1c2b3a;
+    --sub:#5b6b7a;
+    --bg:#f5f3ee;
+    --card:#ffffff;
+    --green:#1e7a3c;
+    --green-dark:#14532d;
+    --red:#b3261e;
+    --red-dark:#7a1a14;
+    --accent:#2f7bb3;
+    --gold:#c8962c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Trebuchet MS', 'Segoe UI', Arial, sans-serif;
+    background:
+      repeating-linear-gradient(60deg, rgba(30,122,60,0.05) 0px, rgba(30,122,60,0.05) 2px, transparent 2px, transparent 40px),
+      repeating-linear-gradient(-60deg, rgba(47,123,179,0.05) 0px, rgba(47,123,179,0.05) 2px, transparent 2px, transparent 40px),
+      var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+  #app{
+    width:100%;
+    max-width:640px;
+  }
+  .card{
+    background:var(--card);
+    border-radius:18px;
+    box-shadow:0 10px 30px rgba(28,43,58,0.15);
+    padding:28px 24px;
+  }
+  h1{
+    font-size:clamp(22px,5vw,30px);
+    margin:0 0 6px;
+    color:var(--green-dark);
+  }
+  h2{
+    font-size:clamp(18px,4.5vw,22px);
+    margin:0 0 10px;
+    color:var(--ink);
+  }
+  p{ line-height:1.45; }
+  .muted{ color:var(--sub); font-size:14px; }
+  button{
+    font-family:inherit;
+    font-size:16px;
+    font-weight:700;
+    border:none;
+    border-radius:12px;
+    padding:14px 20px;
+    cursor:pointer;
+    transition:transform .05s ease;
+  }
+  button:active{ transform:scale(0.97); }
+  .btn-primary{
+    background:var(--green);
+    color:#fff;
+    width:100%;
+  }
+  .btn-primary:hover{ background:var(--green-dark); }
+  .btn-secondary{
+    background:#eef1f6;
+    color:var(--ink);
+    width:100%;
+  }
+  .btn-secondary:hover{ background:#dfe5ee; }
+
+  /* ---- start screen ---- */
+  .topics{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin:18px 0 22px;
+  }
+  .topic-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    background:#f8f9fb;
+    border-radius:12px;
+    padding:10px 14px;
+  }
+  .topic-icon{
+    width:40px;height:40px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;color:#fff;flex-shrink:0;
+  }
+  .b1{ background:var(--accent); }
+  .b2{ background:var(--gold); }
+  .b3{ background:var(--red); }
+  .topic-text b{ display:block; font-size:15px; }
+  .topic-text span{ font-size:13px; color:var(--sub); }
+
+  /* ---- hud ---- */
+  #hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:14px;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .lives{ font-size:20px; letter-spacing:2px; }
+  .score-pill{
+    background:var(--ink);
+    color:#fff;
+    border-radius:999px;
+    padding:6px 14px;
+    font-size:14px;
+    font-weight:700;
+  }
+  .boss-wrap{ margin-bottom:18px; }
+  .boss-name{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+  }
+  .boss-name b{ font-size:17px; }
+  .hp-outer{
+    background:#e4e4e4;
+    border-radius:999px;
+    height:22px;
+    overflow:hidden;
+    border:2px solid #d8d8d8;
+  }
+  .hp-inner{
+    height:100%;
+    border-radius:999px 0 0 999px;
+    transition:width .35s ease;
+  }
+  .hp-green{ background:linear-gradient(90deg,#4caf50,#7fd858); }
+  .hp-yellow{ background:linear-gradient(90deg,#e9b949,var(--gold)); }
+  .hp-orange{ background:linear-gradient(90deg,#e58a2a,#f0a53f); }
+  .hp-red{ background:linear-gradient(90deg,#e05c54,var(--red)); }
+
+  /* ---- question ---- */
+  #prompt{
+    font-size:19px;
+    font-weight:700;
+    margin:4px 0 16px;
+    line-height:1.4;
+  }
+  #sub-prompt{
+    font-size:15px;
+    color:var(--sub);
+    margin:-10px 0 16px;
+  }
+  .numeric-row, .ineq-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .answer-label{
+    font-size:19px;
+    font-weight:700;
+    flex-shrink:0;
+  }
+  .numeric-row input, .ineq-row input{
+    flex:1;
+    font-size:18px;
+    padding:12px 14px;
+    border-radius:12px;
+    border:2px solid #d8dde4;
+    font-family:inherit;
+  }
+  .ineq-row select{
+    font-size:18px;
+    font-weight:700;
+    padding:12px 10px;
+    border-radius:12px;
+    border:2px solid #d8dde4;
+    font-family:inherit;
+    background:#fff;
+    color:var(--ink);
+  }
+  .numeric-row input:focus, .ineq-row input:focus, .ineq-row select:focus{ outline:none; border-color:var(--accent); }
+  .numeric-row button, .ineq-row button{
+    background:var(--accent);
+    color:#fff;
+    flex-shrink:0;
+  }
+  #feedback{
+    min-height:48px;
+    font-size:15px;
+    border-radius:12px;
+    padding:10px 14px;
+    margin:6px 0 4px;
+    display:none;
+  }
+  #feedback.ok{ display:block; background:#d7f0dd; color:var(--green-dark); }
+  #feedback.bad{ display:block; background:#fbdcda; color:var(--red-dark); }
+  #next-btn{ display:none; }
+
+  /* ---- end screens ---- */
+  .big-emoji{ font-size:54px; text-align:center; margin-bottom:6px; }
+  .center{ text-align:center; }
+  .stat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+    margin:18px 0;
+  }
+  .stat-box{
+    background:#f8f9fb;
+    border-radius:12px;
+    padding:12px 6px;
+    text-align:center;
+  }
+  .stat-box b{ display:block; font-size:22px; color:var(--green-dark); }
+  .stat-box span{ font-size:12px; color:var(--sub); }
+  .missed-wrap{
+    text-align:left;
+    margin:14px 0 4px;
+    max-height:320px;
+    overflow-y:auto;
+    border-top:1px solid #eee;
+    padding-top:12px;
+  }
+  .missed-heading{
+    font-size:16px;
+    margin:16px 0 4px;
+    color:var(--ink);
+  }
+  .missed-item{
+    background:#fef8f6;
+    border-left:4px solid var(--red);
+    border-radius:8px;
+    padding:10px 14px;
+    margin-bottom:10px;
+  }
+  .missed-tag{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    color:var(--red-dark);
+    font-weight:700;
+    margin-bottom:4px;
+  }
+  .missed-prompt{ font-weight:700; margin-bottom:4px; font-size:15px; }
+  .missed-sub{ font-size:13px; color:var(--sub); margin-bottom:6px; }
+  .missed-explain{ font-size:13px; color:var(--ink); }
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- START SCREEN -->
+  <div class="card" id="screen-start">
+    <h1>⚔️ Chapter 3 Boss Rush</h1>
+    <p class="muted">Level 7 &middot; Chapter 3: Algebraic Equations and Inequalities. Each boss asks 5 questions. Nail all 5 and you defeat it instantly. Miss exactly 1 and you'll get a tie-breaker question to finish it off. Miss 2 or more and the boss wins that round &mdash; but you'll still move on to the next one.</p>
+    <div class="topics">
+      <div class="topic-row"><div class="topic-icon b1">🐉</div><div class="topic-text"><b>Boss 1: The Distribution Dragon</b><span>Distributing decimals &amp; fractions, combining x-terms, solving equations</span></div></div>
+      <div class="topic-row"><div class="topic-icon b2">🐍</div><div class="topic-text"><b>Boss 2: The Inequality Hydra</b><span>Solving inequalities, including distributing first and flipping the sign</span></div></div>
+      <div class="topic-row"><div class="topic-icon b3">🧙</div><div class="topic-text"><b>Boss 3: The Word Problem Wizard</b><span>Turning a word problem into an equation &mdash; and solving it all the way through</span></div></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Start Battle</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="card hidden" id="screen-game">
+    <div id="hud">
+      <div class="lives" id="progress-display"></div>
+      <div class="score-pill" id="score-display">Score: 0</div>
+    </div>
+    <div class="boss-wrap">
+      <div class="boss-name"><b id="boss-label"></b><span class="muted" id="boss-hp-text"></span></div>
+      <div class="hp-outer"><div class="hp-inner" id="hp-bar"></div></div>
+    </div>
+
+    <h2 id="boss-title"></h2>
+    <div id="prompt"></div>
+    <div id="sub-prompt"></div>
+
+    <div class="numeric-row" id="numeric-wrap">
+      <span class="answer-label" id="numeric-label"></span>
+      <input type="text" id="numeric-input" inputmode="text" placeholder="Type your answer" />
+      <button onclick="submitNumeric()">Check</button>
+    </div>
+    <div class="ineq-row" id="ineq-wrap" style="display:none;">
+      <span class="answer-label">x</span>
+      <select id="ineq-symbol-input">
+        <option value="lt">&lt;</option>
+        <option value="gt">&gt;</option>
+        <option value="le">&le;</option>
+        <option value="ge">&ge;</option>
+      </select>
+      <input type="text" id="ineq-value-input" inputmode="text" placeholder="value" />
+      <button onclick="submitIneq()">Check</button>
+    </div>
+
+    <div id="feedback"></div>
+    <button class="btn-primary" id="next-btn" onclick="nextQuestion()">Next ▶</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div class="card hidden" id="screen-win">
+    <div class="big-emoji">🏆</div>
+    <h1 class="center">Chapter 3: Cleared!</h1>
+    <p class="center muted">You defeated all three bosses &mdash; nice run.</p>
+    <div class="muted center" id="win-boss-summary" style="line-height:1.9;margin:4px 0 14px;"></div>
+    <div class="stat-grid">
+      <div class="stat-box"><b id="win-score">0</b><span>Score</span></div>
+      <div class="stat-box"><b id="win-accuracy">0%</b><span>Accuracy</span></div>
+      <div class="stat-box"><b id="win-correct">0/0</b><span>Correct</span></div>
+    </div>
+    <div class="hidden" id="win-missed-section">
+      <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
+      <div class="missed-wrap" id="win-missed-list"></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Play Again</button>
+  </div>
+
+  <!-- RETRY SCREEN -->
+  <div class="card hidden" id="screen-lose">
+    <div class="big-emoji">📚</div>
+    <h1 class="center">So Close!</h1>
+    <p class="center muted" id="lose-text"></p>
+    <div class="muted center" id="lose-boss-summary" style="line-height:1.9;margin:4px 0 14px;"></div>
+    <div class="stat-grid">
+      <div class="stat-box"><b id="lose-score">0</b><span>Score</span></div>
+      <div class="stat-box"><b id="lose-accuracy">0%</b><span>Accuracy</span></div>
+      <div class="stat-box"><b id="lose-correct">0/0</b><span>Correct</span></div>
+    </div>
+    <div class="hidden" id="lose-missed-section">
+      <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
+      <div class="missed-wrap" id="lose-missed-list"></div>
+    </div>
+    <button class="btn-primary" onclick="startGame()">Try Again</button>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   CHAPTER 3 BOSS RUSH -- Level 7
+   Chapter 3: Algebraic Equations and Inequalities
+   Boss 1: Distributing decimal/fraction coefficients, combining x-terms
+   Boss 2: Inequalities, including distribute-first and sign-flip-on-negative
+   Boss 3: Word problems -- translating AND solving through to the end
+   ========================================================= */
+
+const BOSS_MAX_HP = 100;
+const BASE_QUESTIONS = 5; // each boss asks 5 questions; a single miss earns a 6th, tie-breaker question
+
+let state = null;
+
+function randInt(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+function choice(arr){ return arr[randInt(0, arr.length - 1)]; }
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = randInt(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function gcdFn(a,b){ a = Math.abs(a); b = Math.abs(b); while(b){ const t = a % b; a = b; b = t; } return a; }
+function mod(n,m){ return ((n % m) + m) % m; }
+// Inequality symbols, keyed by the code used in the <select>'s value, so a
+// generator can pick/flip a symbol without juggling raw HTML entities.
+const INEQS = {
+  lt: { html:'&lt;', flip:'gt' },
+  gt: { html:'&gt;', flip:'lt' },
+  le: { html:'&le;', flip:'ge' },
+  ge: { html:'&ge;', flip:'le' },
+};
+function flipIneqCode(code){ return INEQS[code].flip; }
+// Remembers, per boss, which generator was last asked -- survives "Play Again"
+// (it's outside `state`, which gets rebuilt each run) so a fresh shuffle can
+// avoid opening with the exact same question type the previous run ended on.
+let lastShownGenIdx = {};
+function freshGeneratorShuffle(bossKey, count){
+  const arr = shuffle([...Array(count).keys()]);
+  const avoid = lastShownGenIdx[bossKey];
+  if (count > 1 && avoid != null && arr[0] === avoid){
+    [arr[0], arr[1]] = [arr[1], arr[0]];
+  }
+  return arr;
+}
+
+/* ---------------------------------------------------------
+   QUESTION GENERATORS
+   Each generator returns:
+   { prompt, sub (optional), type: 'mc'|'numeric',
+     options (mc only) [{text, correct}],
+     answer (numeric only) - array of acceptable strings,
+     explanation }
+--------------------------------------------------------- */
+
+// ---------- BOSS 1: The Distribution Dragon ----------
+const boss1Generators = [
+  // fraction-outside-distribute (warm-up)
+  function(){
+    const p = choice([1,2,3]);
+    const q = choice([2,3,4]);
+    const r = randInt(-5,5);
+    const s = randInt(1,6);
+    const xTarget = r + s;
+    const innerConst = q*r;
+    const c = p*s;
+    const pr = p*r;
+    return {
+      type:'numeric',
+      prompt:`(${p}/${q})(${q}x ${innerConst>=0?'&minus;':'+'} ${Math.abs(innerConst)}) &minus; ${c} = 0`,
+      sub:'Solve for x.',
+      answerLabel:'x',
+      answer:[String(xTarget)],
+      explanation:`Distribute: (${p}/${q})(${q}x) = ${p}x, and (${p}/${q})(${innerConst}) = ${pr}. So the equation becomes ${p}x ${pr>=0?'&minus;':'+'} ${Math.abs(pr)} &minus; ${c} = 0, which gives ${p}x = ${pr} + ${c} = ${pr+c}, so x = ${xTarget}.`,
+      verify: function(xVal){
+        const lhs = (p/q)*(q*xVal - innerConst) - c;
+        const lhsR = Math.round(lhs*1000)/1000;
+        const ok = Math.abs(lhs) < 1e-6;
+        return { ok, html: `Check by plugging in x = ${xVal}: (${p}/${q})(${q}(${xVal}) ${innerConst>=0?'&minus;':'+'} ${Math.abs(innerConst)}) &minus; ${c} = ${lhsR} ${ok ? '&mdash; balances! &#10003;' : '&mdash; doesn&rsquo;t balance.'}` };
+      }
+    };
+  },
+  // integer distribution, solve all the way through (warm-up)
+  function(){
+    const a = choice([2,3,4,5]);
+    const b = choice([2,3]);
+    const xTarget = randInt(-4,8);
+    const c = randInt(1,6);
+    const d = a*(b*xTarget - c);
+    const ac = a*c;
+    return {
+      type:'numeric',
+      prompt:`${a}(${b}x ${c>=0?'&minus;':'+'} ${Math.abs(c)}) = ${d}`,
+      sub:'Solve for x.',
+      answerLabel:'x',
+      answer:[String(xTarget)],
+      explanation:`Distribute first: ${a}(${b}x) = ${a*b}x and ${a}(${c}) = ${ac}, so ${a*b}x ${ac>=0?'&minus;':'+'} ${Math.abs(ac)} = ${d}. Then ${a*b}x = ${d} + ${ac} = ${d+ac}, so x = ${xTarget}.`,
+      verify: function(xVal){
+        const lhs = a*(b*xVal - c);
+        const lhsR = Math.round(lhs*1000)/1000;
+        const ok = Math.abs(lhs-d) < 1e-6;
+        return { ok, html: `Check by plugging in x = ${xVal}: ${a}(${b}(${xVal}) ${c>=0?'&minus;':'+'} ${Math.abs(c)}) = ${lhsR} ${ok ? ('&mdash; matches ' + d + '! &#10003;') : ('&mdash; should equal ' + d + '.')}` };
+      }
+    };
+  },
+  // decimal-coefficient distribution
+  function(){
+    const a = choice([1.1,1.2,1.3,1.5,2.1,0.8,0.9]);
+    const m = choice([2,3,4]);
+    const n = randInt(1,6);
+    const xTarget = randInt(-4,4);
+    const am = Math.round(a*m*10)/10;
+    const an = Math.round(a*n*10)/10;
+    const d = Math.round((an - am*xTarget)*10)/10;
+    const rhs = Math.round((an-d)*10)/10;
+    return {
+      type:'numeric',
+      prompt:`${a}(${m}x ${n>=0?'&minus;':'+'} ${Math.abs(n)}) ${d>=0?'+':'&minus;'} ${Math.abs(d)} = 0`,
+      sub:'Solve for x.',
+      answerLabel:'x',
+      answer:[String(xTarget)],
+      explanation:`Distribute first: ${a} &times; ${m} = ${am}, so ${am}x; and ${a} &times; ${n} = ${an}, so &minus;${an}. The equation becomes ${am}x &minus; ${an} ${d>=0?'+':'&minus;'} ${Math.abs(d)} = 0. Combine the constants: ${am}x = ${an} ${d>=0?'&minus;':'+'} ${Math.abs(d)} = ${rhs}. So x = ${rhs} &divide; ${am} = ${xTarget}.`,
+      verify: function(xVal){
+        const lhs = a*(m*xVal - n) + d;
+        const lhsR = Math.round(lhs*1000)/1000;
+        const ok = Math.abs(lhs) < 1e-6;
+        return { ok, html: `Check by plugging in x = ${xVal}: ${a}(${m}(${xVal}) ${n>=0?'&minus;':'+'} ${Math.abs(n)}) ${d>=0?'+':'&minus;'} ${Math.abs(d)} = ${lhsR} ${ok ? '&mdash; balances! &#10003;' : '&mdash; doesn&rsquo;t balance.'}` };
+      }
+    };
+  },
+  // combining a variable term with a fractional multiple of itself
+  function(){
+    const q = choice([2,3,4,5]);
+    const p = randInt(1, q-1);
+    const g = gcdFn(q-p, q);
+    const qOverG = q/g;
+    const qpOverG = (q-p)/g;
+    const mult = randInt(1,4) * choice([1,-1]);
+    const xTarget = mult * qOverG;
+    const combinedTimesX = mult * qpOverG;
+    const r = randInt(1,6);
+    const s = combinedTimesX - r;
+    return {
+      type:'numeric',
+      prompt:`x &minus; (${p}/${q})x &minus; ${r} = ${s}`,
+      sub:'Solve for x.',
+      answerLabel:'x',
+      answer:[String(xTarget)],
+      explanation:`Combine the x-terms: x &minus; (${p}/${q})x = (${q-p}/${q})x. So the equation becomes (${q-p}/${q})x &minus; ${r} = ${s}, which means (${q-p}/${q})x = ${s+r}. Multiply both sides by ${q}&divide;${q-p}: x = ${s+r} &times; ${q}&divide;${q-p} = ${xTarget}.`,
+      verify: function(xVal){
+        const lhs = xVal - (p/q)*xVal - r;
+        const lhsR = Math.round(lhs*1000)/1000;
+        const ok = Math.abs(lhs-s) < 1e-6;
+        return { ok, html: `Check by plugging in x = ${xVal}: ${xVal} &minus; (${p}/${q})(${xVal}) &minus; ${r} = ${lhsR} ${ok ? ('&mdash; matches ' + s + '! &#10003;') : ('&mdash; should equal ' + s + '.')}` };
+      }
+    };
+  },
+];
+
+// ---------- BOSS 2: The Inequality Hydra ----------
+const boss2Generators = [
+  // simple two-step inequality, positive coefficient, no flip (warm-up)
+  function(){
+    const a = choice([2,3,4,5]);
+    const bOp = choice(['+','-']);
+    const b = randInt(1,8);
+    const code = choice(['le','ge','lt','gt']);
+    const ineq = INEQS[code].html;
+    const xTarget = randInt(-6,6);
+    const bSigned = bOp==='+' ? b : -b;
+    const c = a*xTarget + bSigned;
+    return {
+      type:'ineq',
+      prompt:`${a}x ${bOp} ${b} ${ineq} ${c}`,
+      symbolAnswer: code,
+      valueAnswer: xTarget,
+      explanation:`Isolate x: ${a}x ${bOp} ${b} ${ineq} ${c} &rarr; ${a}x ${ineq} ${c - bSigned} &rarr; x ${ineq} ${xTarget} (dividing by a positive number, ${a}, keeps the direction the same).`
+    };
+  },
+  // negative-coefficient inequality -- sign flip
+  function(){
+    const aMag = choice([2,3,4,5]);
+    const aNeg = -aMag;
+    const code = choice(['lt','gt','le','ge']);
+    const ineq = INEQS[code].html;
+    let xTarget = randInt(-6,6);
+    if (xTarget === 0) xTarget = choice([1,-1]);
+    const c = aNeg*xTarget;
+    const flippedCode = flipIneqCode(code);
+    const flipped = INEQS[flippedCode].html;
+    return {
+      type:'ineq',
+      prompt:`${aNeg}x ${ineq} ${c}`,
+      symbolAnswer: flippedCode,
+      valueAnswer: xTarget,
+      explanation:`Divide both sides by ${aNeg} &mdash; since that's dividing by a negative number, the inequality direction flips: x ${flipped} ${xTarget}.`
+    };
+  },
+  // distribute-first inequality with a sign flip
+  function(){
+    const K = randInt(1,10);
+    const a = choice([1,2,3]);
+    const b = choice([2,3]);
+    const c = randInt(1,6);
+    const code = choice(['gt','lt']);
+    const ineq = INEQS[code].html;
+    const xTarget = randInt(-4,4);
+    const ac = a*c;
+    const D = (K + ac) - (a*b)*xTarget;
+    const flippedCode = flipIneqCode(code);
+    const flipped = INEQS[flippedCode].html;
+    return {
+      type:'ineq',
+      prompt:`${K} &minus; ${a}(${b}x ${c>=0?'&minus;':'+'} ${Math.abs(c)}) ${ineq} ${D}`,
+      symbolAnswer: flippedCode,
+      valueAnswer: xTarget,
+      explanation:`Distribute first: ${K} &minus; ${a*b}x + ${ac} ${ineq} ${D}, which combines to ${K+ac} &minus; ${a*b}x ${ineq} ${D}. Subtract ${K+ac} from both sides: &minus;${a*b}x ${ineq} ${D-(K+ac)}. Divide by &minus;${a*b} &mdash; a negative number, so the inequality flips: x ${flipped} ${xTarget}.`
+    };
+  },
+  // fraction-outside-distribute inequality, positive coefficient, no flip (extra variety)
+  function(){
+    const p = choice([1,2,3]);
+    const q = choice([2,3,4]);
+    const r = randInt(-5,5);
+    const s = randInt(1,6);
+    const xTarget = r + s;
+    const innerConst = q*r;
+    const c = p*s;
+    const pr = p*r;
+    const code = choice(['lt','gt','le','ge']);
+    const ineq = INEQS[code].html;
+    return {
+      type:'ineq',
+      prompt:`(${p}/${q})(${q}x ${innerConst>=0?'&minus;':'+'} ${Math.abs(innerConst)}) ${ineq} ${c}`,
+      symbolAnswer: code,
+      valueAnswer: xTarget,
+      explanation:`Distribute: (${p}/${q})(${q}x) = ${p}x, and (${p}/${q})(${innerConst}) = ${pr}. So the inequality becomes ${p}x ${pr>=0?'&minus;':'+'} ${Math.abs(pr)} ${ineq} ${c}, which gives ${p}x ${ineq} ${c+pr} = ${p*xTarget}. Divide by ${p} (positive, so the direction stays the same): x ${ineq} ${xTarget}.`
+    };
+  },
+];
+
+// ---------- BOSS 3: The Word Problem Wizard ----------
+const boss3Generators = [
+  // consecutive odd/even numbers (warm-up)
+  function(){
+    const parity = choice(['odd','even']);
+    let smaller = randInt(10,50);
+    if (parity==='odd' && smaller % 2 === 0) smaller++;
+    if (parity==='even' && smaller % 2 === 1) smaller++;
+    const next = smaller + 2;
+    const sum = smaller + next;
+    return {
+      type:'numeric',
+      prompt:`The sum of two consecutive ${parity} numbers is ${sum}.`,
+      sub:'What is the smaller number?',
+      answer:[String(smaller)],
+      explanation:`Let x be the smaller number; the next consecutive ${parity} number is x + 2. So x + (x + 2) = ${sum} &rarr; 2x + 2 = ${sum} &rarr; 2x = ${sum-2} &rarr; x = ${smaller}.`,
+      verify: function(xVal){
+        const lhs = xVal + (xVal+2);
+        const ok = Math.abs(lhs-sum) < 1e-6;
+        return { ok, html: `Check by plugging in x = ${xVal}: ${xVal} + (${xVal}+2) = ${lhs} ${ok ? ('&mdash; matches ' + sum + '! &#10003;') : ('&mdash; should equal ' + sum + '.')}` };
+      }
+    };
+  },
+  // "more than" cost-split word problem, solved all the way through
+  function(){
+    const items = choice([
+      {a:'bagel', b:'slice of pie'},
+      {a:'notebook', b:'pen'},
+      {a:'sandwich', b:'drink'},
+      {a:'movie ticket', b:'snack'},
+    ]);
+    const smaller = randInt(2,15);
+    const moreBy = randInt(1,10);
+    const total = 2*smaller + moreBy;
+    return {
+      type:'numeric',
+      prompt:`A ${items.a} and a ${items.b} cost $${total} total. The ${items.b} costs $${moreBy} more than the ${items.a}.`,
+      sub:`How much does the ${items.a} cost (in dollars)?`,
+      answer:[String(smaller)],
+      explanation:`Let b = the ${items.a}'s cost. The ${items.b} costs b + ${moreBy}. So b + (b + ${moreBy}) = ${total} &rarr; 2b + ${moreBy} = ${total} &rarr; 2b = ${total-moreBy} &rarr; b = ${smaller}.`,
+      verify: function(bVal){
+        const lhs = bVal + (bVal+moreBy);
+        const ok = Math.abs(lhs-total) < 1e-6;
+        return { ok, html: `Check by plugging in $${bVal} for the ${items.a}: ${bVal} + (${bVal}+${moreBy}) = ${lhs} ${ok ? ('&mdash; matches ' + total + '! &#10003;') : ('&mdash; should equal ' + total + '.')}` };
+      }
+    };
+  },
+  // "years ago" age word problem, solved through to a number
+  function(){
+    const names = choice([['Bruno','his son'],['Maria','her daughter'],['Victor','his nephew']]);
+    const N = choice([2,3,4]);
+    const K = choice([5,10]);
+    const xTarget = randInt(8,20);
+    const T = (N+1)*xTarget - 2*K;
+    const agoWord = K===10 ? 'a decade ago' : `${K} years ago`;
+    return {
+      type:'numeric',
+      prompt:`${names[0]} is ${N}x years old and ${names[1]} is x years old now. Their combined age was ${T} ${agoWord}.`,
+      sub:`What is ${names[0]}'s age now?`,
+      answer:[String(N*xTarget)],
+      explanation:`${K} years ago, ${names[0]} was ${N}x &minus; ${K} years old and ${names[1]} was x &minus; ${K} years old. So (${N}x &minus; ${K}) + (x &minus; ${K}) = ${T} &rarr; ${N+1}x &minus; ${2*K} = ${T} &rarr; ${N+1}x = ${T+2*K} &rarr; x = ${xTarget}. ${names[0]}'s age now is ${N}x = ${N*xTarget}.`,
+      verify: function(ansVal){
+        const impliedX = ansVal / N;
+        const impliedXR = Math.round(impliedX*1000)/1000;
+        const lhs = (ansVal - K) + (impliedX - K);
+        const lhsR = Math.round(lhs*1000)/1000;
+        const ok = Math.abs(lhs-T) < 1e-6;
+        return { ok, html: `Check: if ${names[0]} is ${ansVal} now, then ${names[1]} is ${ansVal}&divide;${N} = ${impliedXR} now. ${K} years ago: (${ansVal}&minus;${K}) + (${impliedXR}&minus;${K}) = ${lhsR} ${ok ? ('&mdash; matches ' + T + '! &#10003;') : ('&mdash; should equal ' + T + '.')}` };
+      }
+    };
+  },
+  // minimum-average word problem, solved all the way through
+  function(){
+    const name = choice(['Luis','Maya','Owen','Priya','Noah']);
+    const s1 = randInt(65,95), s2 = randInt(65,95), s3 = randInt(65,95);
+    const minAvg = randInt(65,90);
+    let s4 = randInt(65,95);
+    const base = s1 + s2 + s3 + 2*minAvg;
+    const need = mod(-base, 6);
+    s4 = s4 - mod(s4,6) + need;
+    while (s4 < 65) s4 += 6;
+    while (s4 > 95) s4 -= 6;
+    const sumCurrent = s1 + s2 + s3 + s4;
+    const targetAvg = (sumCurrent + 2*minAvg) / 6;
+    const totalNeeded = targetAvg * 6;
+    const remainingNeeded = totalNeeded - sumCurrent;
+    return {
+      type:'numeric',
+      prompt:`${name} scored ${s1}, ${s2}, ${s3}, and ${s4} on 4 math tests.`,
+      sub:`What is the minimum average score ${name} must get on the 5th and 6th tests to reach an overall average of at least ${targetAvg} across all 6 tests?`,
+      answer:[String(minAvg)],
+      explanation:`The total needed across 6 tests is ${targetAvg} &times; 6 = ${totalNeeded}. The current total from 4 tests is ${s1} + ${s2} + ${s3} + ${s4} = ${sumCurrent}. So the last 2 tests must total at least ${totalNeeded} &minus; ${sumCurrent} = ${remainingNeeded}, which means an average of ${remainingNeeded} &divide; 2 = ${minAvg}.`,
+      verify: function(ansVal){
+        const totalWithAns = sumCurrent + 2*ansVal;
+        const avg = totalWithAns/6;
+        const avgR = Math.round(avg*1000)/1000;
+        const ok = Math.abs(avg-targetAvg) < 1e-6;
+        return { ok, html: `Check: ${sumCurrent} + 2(${ansVal}) = ${totalWithAns}, and ${totalWithAns} &divide; 6 = ${avgR} ${ok ? ('&mdash; hits the target average of ' + targetAvg + '! &#10003;') : ('&mdash; should equal ' + targetAvg + '.')}` };
+      }
+    };
+  },
+];
+
+const bosses = [
+  { key:'b1', name:'The Distribution Dragon', generators: boss1Generators },
+  { key:'b2', name:'The Inequality Hydra', generators: boss2Generators },
+  { key:'b3', name:'The Word Problem Wizard', generators: boss3Generators },
+];
+
+function showScreen(id){
+  ['screen-start','screen-game','screen-win','screen-lose'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+function startGame(){
+  state = {
+    bossIndex: 0,
+    bossHP: BOSS_MAX_HP,
+    bossAsked: 0,         // # of questions asked so far for the current boss (incl. a tie-breaker)
+    bossCorrect: 0,        // # of those answered correctly
+    inTiebreaker: false,   // true while the current question IS the 6th, tie-breaker question
+    bossResults: [],        // 'defeated' or 'escaped' per boss, filled in as each boss concludes
+    lastGenIdx: null,       // generator index used for the question just shown
+    missedGenIdx: null,     // generator index of the one question missed in the first 5 (if any)
+    forceGenIdx: null,      // when set, nextQuestion must use this generator (for the tie-breaker)
+    missedQuestions: [],    // every question answered wrong this run, for the end-of-game review list
+    score: 0,
+    correctCount: 0,
+    totalCount: 0,
+    currentQuestion: null,
+    answered: false,
+    usedGeneratorIdx: freshGeneratorShuffle(bosses[0].key, bosses[0].generators.length),
+    usedPointer: 0,
+  };
+  showScreen('screen-game');
+  renderBossHUD();
+  nextQuestion();
+}
+
+function renderBossHUD(){
+  const boss = bosses[state.bossIndex];
+  document.getElementById('boss-label').textContent = `Boss ${state.bossIndex+1}/3: ${boss.name}`;
+  document.getElementById('boss-hp-text').textContent = `${Math.max(state.bossHP,0)} / ${BOSS_MAX_HP} HP`;
+  const bar = document.getElementById('hp-bar');
+  bar.style.width = Math.max(state.bossHP,0) + '%';
+  const hits = state.bossCorrect;
+  const hpColorClass = hits >= 4 ? 'hp-red' : hits === 3 ? 'hp-orange' : hits === 2 ? 'hp-yellow' : 'hp-green';
+  bar.className = 'hp-inner ' + hpColorClass;
+  document.getElementById('boss-title').textContent = boss.name;
+  document.getElementById('score-display').textContent = `Score: ${state.score}`;
+}
+
+// Only called when a new question is actually displayed, so the question
+// number doesn't advance until "Next" is clicked past the explanation.
+function renderProgress(){
+  document.getElementById('progress-display').textContent = state.inTiebreaker
+    ? 'Tie-Breaker! ⚔️'
+    : `Question ${state.bossAsked + 1} of ${BASE_QUESTIONS}`;
+}
+
+function nextQuestion(){
+  document.getElementById('feedback').className = '';
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('numeric-input').value = '';
+  document.getElementById('numeric-input').disabled = false;
+  document.getElementById('ineq-value-input').value = '';
+  document.getElementById('ineq-value-input').disabled = false;
+  document.getElementById('ineq-symbol-input').disabled = false;
+  document.getElementById('ineq-symbol-input').selectedIndex = 0;
+  renderProgress();
+
+  const boss = bosses[state.bossIndex];
+  let genIdx;
+  if (state.forceGenIdx !== null){
+    // tie-breaker: ask the same TYPE of question as the one just missed
+    genIdx = state.forceGenIdx;
+    state.forceGenIdx = null;
+  } else {
+    if (state.usedPointer >= state.usedGeneratorIdx.length){
+      state.usedGeneratorIdx = freshGeneratorShuffle(boss.key, boss.generators.length);
+      state.usedPointer = 0;
+    }
+    genIdx = state.usedGeneratorIdx[state.usedPointer % boss.generators.length];
+    state.usedPointer++;
+  }
+  state.lastGenIdx = genIdx;
+  const q = boss.generators[genIdx % boss.generators.length]();
+  state.currentQuestion = q;
+  state.answered = false;
+
+  document.getElementById('prompt').innerHTML = q.prompt;
+  document.getElementById('sub-prompt').innerHTML = q.sub || '';
+
+  const numericWrap = document.getElementById('numeric-wrap');
+  const ineqWrap = document.getElementById('ineq-wrap');
+
+  if (q.type === 'ineq'){
+    numericWrap.style.display = 'none';
+    ineqWrap.style.display = 'flex';
+    document.getElementById('ineq-value-input').focus();
+  } else {
+    ineqWrap.style.display = 'none';
+    numericWrap.style.display = 'flex';
+    document.getElementById('numeric-label').textContent = q.answerLabel ? q.answerLabel + ' =' : '';
+    document.getElementById('numeric-input').placeholder = q.answerLabel ? 'value' : 'Type your answer';
+    document.getElementById('numeric-input').focus();
+  }
+}
+
+function normalize(str){
+  return str.toString().trim().toLowerCase().replace(/\s+/g,'');
+}
+
+function submitIneq(){
+  if (state.answered) return;
+  const symbolCode = document.getElementById('ineq-symbol-input').value;
+  const valRaw = document.getElementById('ineq-value-input').value;
+  if (!valRaw.trim()) return;
+  state.answered = true;
+  state.lastRawAnswer = valRaw;
+  const q = state.currentQuestion;
+  const valOk = normalize(valRaw) === normalize(String(q.valueAnswer));
+  const symbolOk = symbolCode === q.symbolAnswer;
+  document.getElementById('ineq-value-input').disabled = true;
+  document.getElementById('ineq-symbol-input').disabled = true;
+  resolveAnswer(valOk && symbolOk);
+}
+
+function submitNumeric(){
+  if (state.answered) return;
+  const val = document.getElementById('numeric-input').value;
+  if (!val.trim()) return;
+  state.answered = true;
+  state.lastRawAnswer = val;
+  const q = state.currentQuestion;
+  const accepted = q.answer.map(normalize);
+  const isCorrect = accepted.includes(normalize(val));
+  document.getElementById('numeric-input').disabled = true;
+  resolveAnswer(isCorrect);
+}
+// Builds the "check by plugging in" line for a numeric question, if that
+// generator supplied a verify() function and the student's typed answer
+// parses as a plain number. Returns '' when there's nothing to show.
+function buildCheckHtml(){
+  const q = state.currentQuestion;
+  if (q.type !== 'numeric' || typeof q.verify !== 'function') return '';
+  const raw = (state.lastRawAnswer || '').trim();
+  const parsed = Number(raw);
+  if (raw === '' || Number.isNaN(parsed)) return '';
+  let result;
+  try { result = q.verify(parsed); } catch(e){ return ''; }
+  if (!result || !result.html) return '';
+  return `<br><span class="muted">🔍 ${result.html}</span>`;
+}
+
+function resolveAnswer(isCorrect){
+  const fb = document.getElementById('feedback');
+  const boss = bosses[state.bossIndex];
+  const wasTiebreaker = state.inTiebreaker;
+  state.totalCount++;
+  state.bossAsked++;
+
+  if (isCorrect){
+    state.correctCount++;
+    state.bossCorrect++;
+    state.score += 100;
+    state.bossHP = Math.max(0, state.bossHP - randInt(20, 24));
+    fb.className = 'ok';
+    fb.innerHTML = `✅ Correct! ${boss.name} takes a hit.<br><span class="muted">${state.currentQuestion.explanation}</span>${buildCheckHtml()}`;
+  } else {
+    fb.className = 'bad';
+    fb.innerHTML = `❌ Not quite. ${boss.name} shrugs it off.<br><span class="muted">${state.currentQuestion.explanation}</span>${buildCheckHtml()}`;
+    if (!wasTiebreaker) state.missedGenIdx = state.lastGenIdx;
+    state.missedQuestions.push({
+      bossName: boss.name,
+      prompt: state.currentQuestion.prompt,
+      sub: state.currentQuestion.sub || '',
+      explanation: state.currentQuestion.explanation,
+    });
+  }
+
+  // First 5 questions: 5/5 or <=3/5 settle the round right away; exactly 4/5
+  // (one miss) earns a 6th, tie-breaker question. The tie-breaker itself
+  // always settles the round.
+  let bossConcluded = false;
+  let needsTiebreaker = false;
+  if (wasTiebreaker){
+    bossConcluded = true;
+  } else if (state.bossAsked === BASE_QUESTIONS){
+    if (state.bossCorrect === BASE_QUESTIONS - 1){
+      needsTiebreaker = true;
+    } else {
+      bossConcluded = true;
+    }
+  }
+
+  if (bossConcluded){
+    lastShownGenIdx[boss.key] = state.lastGenIdx;
+    const outcome = state.bossHP <= 0 ? 'defeated' : 'escaped';
+    state.bossResults[state.bossIndex] = outcome;
+    fb.innerHTML += outcome === 'defeated'
+      ? `<br><b>🎉 You defeated ${boss.name}!</b>`
+      : `<br><b>💀 ${boss.name} is still alive &mdash; you have to run away!</b>`;
+  } else if (needsTiebreaker){
+    fb.innerHTML += `<br><b>⚔️ Just one miss so far &mdash; here's a similar tie-breaker question to finish ${boss.name} off!</b>`;
+    state.forceGenIdx = state.missedGenIdx;
+  }
+
+  renderBossHUD();
+  fb.style.display = 'block';
+  document.getElementById('next-btn').style.display = 'block';
+
+  if (bossConcluded){
+    document.getElementById('next-btn').onclick = () => {
+      if (state.bossIndex >= bosses.length - 1){
+        endGame();
+      } else {
+        advanceToNextBoss();
+      }
+    };
+  } else {
+    if (needsTiebreaker) state.inTiebreaker = true;
+    document.getElementById('next-btn').onclick = nextQuestion;
+  }
+}
+
+function advanceToNextBoss(){
+  state.bossIndex++;
+  state.bossHP = BOSS_MAX_HP;
+  state.bossAsked = 0;
+  state.bossCorrect = 0;
+  state.inTiebreaker = false;
+  state.missedGenIdx = null;
+  state.forceGenIdx = null;
+  state.usedGeneratorIdx = freshGeneratorShuffle(bosses[state.bossIndex].key, bosses[state.bossIndex].generators.length);
+  state.usedPointer = 0;
+  renderBossHUD();
+  nextQuestion();
+}
+
+function endGame(){
+  const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
+  const correctFrac = `${state.correctCount}/${state.totalCount}`;
+  const defeatedCount = state.bossResults.filter(r => r === 'defeated').length;
+  const won = defeatedCount === bosses.length;
+  const summaryHTML = bosses.map((b,i) =>
+    `${state.bossResults[i] === 'defeated' ? '✅ Defeated' : '🏃 Still alive &mdash; you ran away from'} ${b.name}`
+  ).join('<br>');
+
+  if (won){
+    document.getElementById('win-boss-summary').innerHTML = summaryHTML;
+    document.getElementById('win-score').textContent = state.score;
+    document.getElementById('win-accuracy').textContent = accuracy + '%';
+    document.getElementById('win-correct').textContent = correctFrac;
+    renderMissedReview('win');
+    showScreen('screen-win');
+  } else {
+    document.getElementById('lose-boss-summary').innerHTML = summaryHTML;
+    document.getElementById('lose-score').textContent = state.score;
+    document.getElementById('lose-accuracy').textContent = accuracy + '%';
+    document.getElementById('lose-correct').textContent = correctFrac;
+    document.getElementById('lose-text').innerHTML =
+      `You defeated ${defeatedCount} of ${bosses.length} bosses. The rest are still alive &mdash; you had to run away! Review what tripped you up and try again.`;
+    renderMissedReview('lose');
+    showScreen('screen-lose');
+  }
+}
+
+function renderMissedReview(prefix){
+  const section = document.getElementById(`${prefix}-missed-section`);
+  const list = document.getElementById(`${prefix}-missed-list`);
+  if (!state.missedQuestions.length){
+    section.classList.add('hidden');
+    return;
+  }
+  list.innerHTML = state.missedQuestions.map(m => `
+    <div class="missed-item">
+      <div class="missed-tag">${m.bossName}</div>
+      <div class="missed-prompt">${m.prompt}</div>
+      ${m.sub ? `<div class="missed-sub">${m.sub}</div>` : ''}
+      <div class="missed-explain">✅ ${m.explanation}</div>
+    </div>
+  `).join('');
+  section.classList.remove('hidden');
+}
+
+document.getElementById('numeric-input').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') submitNumeric();
+});
+document.getElementById('ineq-value-input').addEventListener('keydown', function(e){
+  if (e.key === 'Enter') submitIneq();
+});
+</script>
+</body>
+</html>
