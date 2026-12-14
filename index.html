@@ -99,7 +99,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
     </a></li>
     <li><a class="game" href="long-division.html">
       <span class="icon" aria-hidden="true">÷23</span>
-      <span><h2>Long Division</h2><p>Divide by 11 to 25, like 736 ÷ 23, with pencil and paper. Answers are 11 to 50.</p></span>
+      <span><h2>Long Division</h2><p>Divide by 11 to 25, like 736 ÷ 23. Answers are whole numbers from 11 to 50.</p></span>
       <span class="arrow" aria-hidden="true">→</span>
     </a></li>
     <li><a class="game" href="speed-integers.html">
@@ -158,9 +158,9 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   // ----- the champion of each speed game (1-minute round, default facts) and the speed points leaders -----
   var URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
   if (!URL) return;
-  var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"], "units-digit.html": ["unitsdigit", "both:60"], "long-division.html": ["longdiv", "both:180"],
+  var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"], "units-digit.html": ["unitsdigit", "both:60"], "long-division.html": ["longdiv", "both:60"],
     "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
-  var LOCAL = {"speedcarry.html": ["score", "speedcarry:score:both:60"], "speedmult.html": ["score", "speedmult:score:both:60"], "units-digit.html": ["score", "unitsdigit:score:both:60"], "long-division.html": ["score", "longdiv:score:both:180"],
+  var LOCAL = {"speedcarry.html": ["score", "speedcarry:score:both:60"], "speedmult.html": ["score", "speedmult:score:both:60"], "units-digit.html": ["score", "unitsdigit:score:both:60"], "long-division.html": ["score", "longdiv:score:both:60"],
     "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"]};
   // ----- your personal best (saved on this device) to the right of each champ's score; hidden when you are the champ -----
   function pbNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }

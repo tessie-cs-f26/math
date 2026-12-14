@@ -193,7 +193,7 @@ footer p{margin:.25rem 0}
     </svg>
     <div>
       <h1>Long Division</h1>
-      <p class="sub">Divide by a number from 11 to 25, like 736&nbsp;÷&nbsp;23. Every answer is a whole number from 11 to 50. Use pencil and paper.</p>
+      <p class="sub">Divide by a number from 11 to 25, like 736&nbsp;÷&nbsp;23. Every answer is a whole number from 11 to 50.</p>
     </div>
   </header>
 
@@ -201,13 +201,13 @@ footer p{margin:.25rem 0}
     <div class="seg"><span class="seg-name" id="timeLbl">Format</span>
       <div class="seg-btns" role="group" aria-labelledby="timeLbl" data-setting="dur">
         <button type="button" data-v="0" aria-pressed="false">Untimed</button>
-        <button type="button" data-v="180" aria-pressed="true">3 min</button>
+        <button type="button" data-v="60" aria-pressed="true">60 s</button>
       </div>
     </div>
   </div>
 
   <div class="stats">
-    <div class="stat"><span class="big" id="time">3:00</span><span class="lbl" id="tlbl">left</span></div>
+    <div class="stat"><span class="big" id="time">60</span><span class="lbl" id="tlbl">seconds left</span></div>
     <div class="stat right" aria-live="polite"><span class="big" id="right">0</span><span class="lbl" id="tried">points</span></div>
   </div>
   <div class="timebar"><div id="timefill"></div></div>
@@ -269,15 +269,16 @@ function plusOne(text, el){
   setTimeout(function(){ f.remove(); }, 900);
 }
 (function(){
-  // Each problem divides evenly: a divisor from 11 to 25 and a quotient from 11 to 50.
+  // Each problem divides evenly: a divisor from 11 to 25 and a quotient from 11 to 50 that doesn't end in 0.
   function rnd(lo, hi){ return lo + Math.floor(Math.random() * (hi - lo + 1)); }
   function makeProblem(){
-    var d = rnd(11, 25), q = rnd(11, 50);
+    var d = rnd(11, 25), q;
+    do { q = rnd(11, 49); } while (q % 10 === 0);
     return {q: (d * q) + " ÷ " + d + " = …", ans: q, key: (d * q) + "/" + d};
   }
-  var DUR_NAMES = {180:"3 minutes", 0:"Untimed"};
+  var DUR_NAMES = {60:"60 seconds", 0:"Untimed"};
 
-  var mode = "both", dur = 180, state = "ready";
+  var mode = "both", dur = 60, state = "ready";
   var deck = [], queue = [], done = [], typed = "", correct = 0, attempted = 0;
   var misses = new Map(), endAt = 0, raf = 0, overAt = 0;
 
@@ -505,9 +506,8 @@ function plusOne(text, el){
       els.fill.style.transform = "scaleX(" + Math.min(1, attempted / QN) + ")"; els.fill.classList.remove("low");
       return;
     }
-    els.tlbl.textContent = "left";
-    var secs = Math.ceil(ms / 1000);
-    els.time.textContent = Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0");
+    els.tlbl.textContent = "seconds left";
+    els.time.textContent = Math.ceil(ms / 1000);
     var frac = Math.max(0, ms / (dur * 1000));
     els.fill.style.transform = "scaleX(" + frac + ")";
     els.fill.classList.toggle("low", ms <= 10000 && state === "playing");
