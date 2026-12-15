@@ -370,6 +370,7 @@
       <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
       <div class="missed-wrap" id="win-missed-list"></div>
     </div>
+    <div id="ring-of-honor" style="display:none;"></div>
     <button class="btn-primary" onclick="startGame()">Play Again</button>
   </div>
 
@@ -393,6 +394,8 @@
 
 </div>
 
+<script src="scores-config.js"></script>
+<script src="boss-honor.js"></script>
 <script>
 /* =========================================================
    UNIT 3 REVIEW: BOSS RUSH
@@ -975,32 +978,15 @@ function showScreen(id){
 const ANALYTICS_URL = 'https://script.google.com/macros/s/AKfycbw8svfLwz-WtDcjDKEzdgYbFKDtohzUKbLcPEGQ_UtTF8y4AADrOTK821qT72Pywj-sfg/exec';
 
 function getPlayerName(){
-  try { return (localStorage.getItem('br_playerName') || '').trim(); } catch(e){ return ''; }
-}
-function setPlayerName(n){
-  try { localStorage.setItem('br_playerName', n); } catch(e){}
+  try { return (localStorage.getItem('trivia:name') || localStorage.getItem('br_playerName') || '').trim(); } catch(e){ return ''; }
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function renderNameSection(){
-  const el = document.getElementById('name-section');
-  if (!el) return;
-  const name = getPlayerName();
-  if (name){
-    el.innerHTML = `<span class="muted">Playing as <b>${escapeHtml(name)}</b> &middot; <a href="#" onclick="event.preventDefault(); setPlayerName(''); renderNameSection();">not you?</a></span>`;
-  } else {
-    el.innerHTML =
-      `<label class="muted" for="player-name-input">Your name (so your teacher knows it's you):</label><br>` +
-      `<input id="player-name-input" type="text" placeholder="First name" maxlength="30" style="margin-top:6px;">`;
-  }
-}
+// sign-in and the Ring of Honor come from boss-honor.js
+function renderNameSection(){ BossHonor.renderSignIn(); }
 function handleStartClick(){
-  const input = document.getElementById('player-name-input');
-  if (input){
-    const v = input.value.trim();
-    if (v) setPlayerName(v);
-  }
+  if (!BossHonor.signedIn()) return;
   startGame();
 }
 function logPlayResult(){
@@ -1290,6 +1276,7 @@ function advanceToNextBoss(){
 
 function endGame(){
   logPlayResult();
+  BossHonor.finish('unit3-review', state.bossResults.filter(r => r === 'defeated').length === bosses.length, state.bossResults);
   const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
   const correctFrac = `${state.correctCount}/${state.totalCount}`;
   const defeatedCount = state.bossResults.filter(r => r === 'defeated').length;

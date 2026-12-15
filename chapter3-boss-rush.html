@@ -269,7 +269,8 @@
       <div class="topic-row"><div class="topic-icon b2">🐍</div><div class="topic-text"><b>Boss 2: The Inequality Hydra</b><span>Solving inequalities, including distributing first and flipping the sign</span></div></div>
       <div class="topic-row"><div class="topic-icon b3">🧙</div><div class="topic-text"><b>Boss 3: The Word Problem Wizard</b><span>Turning a word problem into an equation &mdash; and solving it all the way through</span></div></div>
     </div>
-    <button class="btn-primary" onclick="startGame()">Start Battle</button>
+    <div id="name-section" style="margin:14px 0;"></div>
+    <button class="btn-primary" onclick="if (BossHonor.signedIn()) startGame()">Start Battle</button>
   </div>
 
   <!-- GAME SCREEN -->
@@ -323,6 +324,7 @@
       <h2 class="missed-heading">📋 Review: Questions You Missed</h2>
       <div class="missed-wrap" id="win-missed-list"></div>
     </div>
+    <div id="ring-of-honor" style="display:none;"></div>
     <button class="btn-primary" onclick="startGame()">Play Again</button>
   </div>
 
@@ -346,6 +348,8 @@
 
 </div>
 
+<script src="scores-config.js"></script>
+<script src="boss-honor.js"></script>
 <script>
 /* =========================================================
    CHAPTER 3 BOSS RUSH -- Level 7
@@ -932,6 +936,7 @@ function advanceToNextBoss(){
 }
 
 function endGame(){
+  BossHonor.finish('chapter3-boss-rush', state.bossResults.filter(r => r === 'defeated').length === bosses.length, state.bossResults);
   const accuracy = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 0;
   const correctFrac = `${state.correctCount}/${state.totalCount}`;
   const defeatedCount = state.bossResults.filter(r => r === 'defeated').length;
@@ -983,6 +988,7 @@ document.getElementById('numeric-input').addEventListener('keydown', function(e)
 document.getElementById('ineq-value-input').addEventListener('keydown', function(e){
   if (e.key === 'Enter') submitIneq();
 });
+BossHonor.renderSignIn();
 </script>
 </body>
 </html>
