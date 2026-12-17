@@ -64,6 +64,7 @@
     <div class="choices" id="modeChoices">
       <button data-m="solo" class="sel">Solo</button>
       <button data-m="duel">2 players (pass &amp; play)</button>
+      <button data-m="solver">Computer solves</button>
     </div>
     <div id="duelOpts" style="display:none">
       <label>Players</label>
@@ -71,7 +72,11 @@
       <label>Rounds</label>
       <div class="choices" id="roundChoices"></div>
     </div>
-    <p class="note">Each guess gets a 0-4 rating comparing it to the best possible guess at that moment (the guess that leaves the fewest possible answers on average). The best guess stays hidden until the word is done, unless you buy a hint for 15 points. In 2-player mode both players solve the same word; fewer guesses earn more points, and guess ratings add a bonus.</p>
+    <div id="solverOpts" style="display:none">
+      <label>Your secret word (the computer only knows its length)</label>
+      <input type="password" id="secretIn" autocomplete="off"> <span class="note">must match the word length above</span>
+    </div>
+    <p class="note">Each guess gets a 0-4 rating comparing it to the best possible guess at that moment (the guess that leaves the fewest possible answers on average). In "Computer solves," you type a word and the computer tries to find it, always playing the best guess. The best guess stays hidden until the word is done, unless you buy a hint for 15 points. In 2-player mode both players solve the same word; fewer guesses earn more points, and guess ratings add a bonus.</p>
     <div style="text-align:center"><button class="go" id="startBtn">Start</button></div>
   </div>
 </div>
@@ -122,38 +127,46 @@ choices($("roundChoices"), [1,2,3,5], () => S.rounds, v => S.rounds = v);
 [...$("modeChoices").children].forEach(b => b.onclick = () => {
   S.mode = b.dataset.m; [...$("modeChoices").children].forEach(c => c.classList.toggle("sel", c === b));
   $("duelOpts").style.display = S.mode === "duel" ? "block" : "none";
+  $("solverOpts").style.display = S.mode === "solver" ? "block" : "none";
 });
 
 function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
 function toast(t) { const m = $("msg"); m.textContent = t; m.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = "none", 1600); }
 
-// ---------- feedback math ----------
-// pattern as base-3 code: 2 = green, 1 = yellow, 0 = gray (handles repeated letters properly)
-function pattern(guess, answer) {
-  const n = guess.length, res = new Array(n).fill(0), counts = {};
-  for (let i = 0; i < n; i++) { if (guess[i] === answer[i]) res[i] = 2; else counts[answer[i]] = (counts[answer[i]] || 0) + 1; }
-  for (let i = 0; i < n; i++) if (res[i] === 0 && counts[guess[i]] > 0) { res[i] = 1; counts[guess[i]]--; }
-  return res;
+// ---------- fast feedback math (shared by play + solver) ----------
+const _CNT = new Int8Array(26), _RES = new Int8Array(8);
+function code(g, a) {
+  const n = g.length;
+  for (let i = 0; i < n; i++) { const ac = a.charCodeAt(i) - 97; if (g.charCodeAt(i) - 97 === ac) _RES[i] = 2; else { _RES[i] = 0; _CNT[ac]++; } }
+  let c = 0;
+  for (let i = 0; i < n; i++) { if (_RES[i] === 0) { const gc = g.charCodeAt(i) - 97; if (_CNT[gc] > 0) { _RES[i] = 1; _CNT[gc]--; } } c = c * 3 + _RES[i]; }
+  for (let i = 0; i < n; i++) _CNT[a.charCodeAt(i) - 97] = 0;
+  return c;
 }
-function code(guess, answer) { const p = pattern(guess, answer); let c = 0; for (const v of p) c = c * 3 + v; return c; }
+function pattern(g, a) { let c = code(g, a); const p = []; for (let i = 0; i < g.length; i++) { p.unshift(c % 3); c = Math.floor(c / 3); } return p; }
+const _B = new Int32Array(6561);
 // expected number of answers still possible after this guess
-function expectedLeft(guess, cands) {
-  const b = new Map(); for (const a of cands) { const c = code(guess, a); b.set(c, (b.get(c) || 0) + 1); }
-  let s = 0; for (const [c, k] of b) s += k * k; return s / cands.length;
-}
-function bestGuess(cands, valid) {
-  // search candidates plus a sample of other valid words (capped for speed)
-  let pool = cands.length > 350 ? sample(cands, 350) : cands.slice();
-  pool = pool.concat(sample(valid, cands.length > 350 ? 100 : 250));
-  let best = null, bestE = Infinity;
-  for (const g of pool) { const e = expectedLeft(g, cands) - (cands.includes(g) ? 1e-6 : 0); if (e < bestE) { bestE = e; best = g; } }
-  return { word: best, e: bestE };
+function expectedLeft(g, cands) {
+  const touched = [];
+  for (const a of cands) { const c = code(g, a); if (_B[c]++ === 0) touched.push(c); }
+  let s = 0; for (const c of touched) { s += _B[c] * _B[c]; _B[c] = 0; }
+  return s / cands.length - (cands.includes(g) ? 1e-6 : 0); // tiny edge to guesses that could win
 }
 function sample(arr, k) { if (arr.length <= k) return arr.slice(); const out = new Set(); while (out.size < k) out.add(arr[Math.floor(Math.random() * arr.length)]); return [...out]; }
+function bestGuess(cands, valid, budget, maxK) {
+  if (cands.length <= 2) return { word: cands[0], e: expectedLeft(cands[0], cands) };
+  budget = budget || 3000000; // limits work so it stays fast in the browser
+  const k = Math.max(60, Math.min(maxK || 500, Math.floor(budget / cands.length)));
+  const pool = new Set(sample(cands, Math.ceil(k * 0.75)).concat(sample(valid, Math.ceil(k * 0.25))));
+  let best = null, bestE = Infinity;
+  for (const g of pool) { const e = expectedLeft(g, cands); if (e < bestE) { bestE = e; best = g; } }
+  return { word: best, e: bestE };
+}
 function rating(pct) { return pct >= 90 ? 4 : pct >= 70 ? 3 : pct >= 45 ? 2 : pct >= 20 ? 1 : 0; }
 
 // ---------- game flow ----------
 $("startBtn").onclick = () => {
+  if (S.mode === "solver") return startSolver();
   S.players = S.mode === "duel" ? [$("p1").value || "Player 1", $("p2").value || "Player 2"].map(n => ({ name:n, score:0, log:[] }))
                                  : [{ name:"You", score:0, log:[] }];
   if (S.mode === "solo") S.rounds = 1;
@@ -180,7 +193,7 @@ function curPlayer() { return S.players[S.order[S.turn]]; }
 
 function render() {
   $("scorebar").innerHTML = S.mode === "duel" ? S.players.map((p, i) => `<span class="${i === S.order[S.turn] ? "active" : ""}">${p.name}: <b>${p.score}</b></span>`).join("") : "";
-  if (!S.over) $("status").textContent = (S.mode === "duel" ? curPlayer().name + ": " : "") + `guess the ${S.len}-letter word (${maxGuesses() - S.guesses.length} guesses left)`;
+  if (!S.over && S.mode !== "solver") $("status").textContent = (S.mode === "duel" ? curPlayer().name + ": " : "") + `guess the ${S.len}-letter word (${maxGuesses() - S.guesses.length} guesses left)`;
   const b = $("board"); b.innerHTML = "";
   for (let r = 0; r < maxGuesses(); r++) {
     const row = document.createElement("div"); row.className = "row";
@@ -193,13 +206,15 @@ function render() {
       row.appendChild(t);
     }
     const rt = document.createElement("div"); rt.className = "rate";
-    if (g) rt.innerHTML = g.rating == null ? "rating..." : `<b>${g.rating}/4</b> (${g.pct}%)<br>${S.over ? "best: " + g.best.toUpperCase() + "<br>" : ""}${g.left} word${g.left === 1 ? "" : "s"} left`;
+    if (g && g.solver) rt.innerHTML = `${g.before} possible<br>&rarr; ${g.left} left`;
+    else if (g) rt.innerHTML = g.rating == null ? "rating..." : `<b>${g.rating}/4</b> (${g.pct}%)<br>${S.over ? "best: " + g.best.toUpperCase() + "<br>" : ""}${g.left} word${g.left === 1 ? "" : "s"} left`;
     row.appendChild(rt); b.appendChild(row);
   }
   renderKB();
 }
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 function renderKB() {
+  $("hintBtn").style.display = S.mode === "solver" ? "none" : "";
   const kb = $("kb"); kb.innerHTML = "";
   ROWS.forEach((r, ri) => {
     const row = document.createElement("div"); row.className = "kbrow";
@@ -222,7 +237,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter") press("enter"); else if (e.key === "Backspace") press("back"); else if (/^[a-zA-Z]$/.test(e.key)) press(e.key.toLowerCase());
 });
 function press(k) {
-  if (S.over || S.busy) return;
+  if (S.over || S.busy || S.mode === "solver") return;
   if (k === "back") S.cur = S.cur.slice(0, -1);
   else if (k === "enter") return submit();
   else if (S.cur.length < S.len) S.cur += k;
@@ -242,12 +257,11 @@ function submit() {
   render();
   setTimeout(() => { // rate the guess against the optimal guess for the candidates before it
     const before = S.cands;
-    const best = bestGuess(before, VALID[S.len]);
-    const mine = expectedLeft(w, before) - (before.includes(w) ? 1e-6 : 0);
+    const best = before.length === ANSWERS[S.len].length ? FIRST[S.len].play : bestGuess(before, VALID[S.len]);
+    const mine = expectedLeft(w, before);
     let pct = Math.round(100 * Math.min(1, best.e / mine));
     if (w === S.secret) pct = 100;
-    if (mine <= best.e) best.word = w;
-    entry.pct = pct; entry.rating = rating(pct); entry.best = best.word;
+    entry.pct = pct; entry.rating = rating(pct); entry.best = mine <= best.e ? w : best.word;
     const c = code(w, S.secret); S.cands = before.filter(a => code(w, a) === c);
     entry.left = S.cands.length;
     S.busy = false; afterGuess(entry);
@@ -275,13 +289,14 @@ $("hintBtn").onclick = () => {
   if (!confirm("A hint costs 15 points. Show the best next guess?")) return;
   S.busy = true; $("hintText").textContent = "thinking...";
   setTimeout(() => {
-    const best = bestGuess(S.cands, VALID[S.len]);
+    const best = S.cands.length === ANSWERS[S.len].length ? FIRST[S.len].play : bestGuess(S.cands, VALID[S.len]);
     S.hints++; S.busy = false;
     $("hintText").innerHTML = `Best guess right now: <b>${best.word.toUpperCase()}</b> (hints used: ${S.hints})`;
   }, 20);
 };
 $("nextBtn").onclick = () => {
-  $("nextBtn").style.display = "none";
+  $("nextBtn").style.display = "none"; $("nextBtn").textContent = "Next";
+  if (S.mode === "solver") { $("secretIn").value = ""; return show("setup"); }
   S.turn++;
   if (S.turn < S.players.length) return startTurn();
   if (S.mode === "duel") toast("The word was " + S.secret.toUpperCase());
@@ -295,6 +310,37 @@ function finish() {
   const [a, b] = S.players;
   $("finalTable").innerHTML = `<table>${rows}</table><h3>${a.score === b.score ? "It's a tie!" : (a.score > b.score ? a.name : b.name) + " wins!"}</h3>`;
   show("results");
+}
+// ---------- computer solver ----------
+function startSolver() {
+  const w = $("secretIn").value.trim().toLowerCase();
+  if (w.length !== S.len) return toast(`Enter a ${S.len}-letter word`);
+  if (!isValid(w)) return toast("That word isn't in the dictionary");
+  S.secret = w; S.players = [{ name:"Computer", score:0, log:[] }]; S.order = [0]; S.turn = 0; S.rounds = 1; S.round = 0;
+  S.guesses = []; S.cur = ""; S.over = false; S.hints = 0; S.keyState = {}; S.busy = true;
+  S.cands = VALID[S.len].slice(); // knows only the length: every word of that length is possible
+  $("hintText").textContent = "";
+  show("game"); render();
+  $("status").textContent = `Computer is guessing your ${S.len}-letter word...`;
+  setTimeout(solverStep, 700);
+}
+function solverStep() {
+  const before = S.cands;
+  const g = S.guesses.length === 0 ? FIRST[S.len].solve.word : bestGuess(before, VALID[S.len]).word;
+  const pat = pattern(g, S.secret), c = code(g, S.secret);
+  S.cands = before.filter(a => code(g, a) === c);
+  S.guesses.push({ word:g, pat, solver:true, before:before.length, left:S.cands.length });
+  const rank = { x:0, y:1, g:2 };
+  pat.forEach((v, i) => { const st = ["x", "y", "g"][v], ch = g[i]; if (!S.keyState[ch] || rank[st] > rank[S.keyState[ch]]) S.keyState[ch] = st; });
+  const won = g === S.secret, out = S.guesses.length >= maxGuesses();
+  if (won || out) {
+    S.over = true; S.busy = false;
+    $("status").innerHTML = won ? `Computer solved <b>${S.secret.toUpperCase()}</b> in ${S.guesses.length} of ${maxGuesses()} guesses.`
+                                : `You stumped the computer! It ran out of guesses on <b>${S.secret.toUpperCase()}</b>.`;
+    $("nextBtn").textContent = "Back to menu"; $("nextBtn").style.display = "inline-block";
+  }
+  render();
+  if (!S.over) setTimeout(solverStep, 900);
 }
 $("againBtn").onclick = () => show("setup");
 </script>
