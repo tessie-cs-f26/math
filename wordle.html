@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wordle Duel</title>
+<style>
+  :root { --green:#538d4e; --yellow:#c9b458; --gray:#787c7e; --bg:#fafafa; --ink:#1a1a1b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; text-align:center; padding:10px; border-bottom:1px solid #ddd; }
+  h1 { margin:0; font-size:28px; letter-spacing:2px; }
+  .screen { display:none; flex-direction:column; align-items:center; gap:12px; padding:16px; width:100%; max-width:720px; }
+  .screen.on { display:flex; }
+  .card { background:#fff; border:1px solid #ddd; border-radius:10px; padding:16px 20px; width:100%; }
+  label { font-weight:600; display:block; margin:10px 0 4px; }
+  .choices { display:flex; gap:6px; flex-wrap:wrap; }
+  .choices button { min-width:48px; }
+  button { font:inherit; padding:8px 14px; border-radius:6px; border:1px solid #bbb; background:#fff; cursor:pointer; }
+  button.sel { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button.go { background:var(--green); color:#fff; border:none; font-weight:700; padding:10px 22px; font-size:18px; }
+  input[type=text] { font:inherit; padding:6px 8px; border:1px solid #bbb; border-radius:6px; width:180px; }
+  #status { font-size:18px; font-weight:600; min-height:24px; text-align:center; }
+  #scorebar { display:flex; gap:20px; justify-content:center; font-size:16px; }
+  #scorebar .active { text-decoration:underline; }
+  .main { display:flex; gap:20px; align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  #board { display:grid; gap:5px; }
+  .row { display:flex; gap:5px; align-items:center; }
+  .tile { width:52px; height:52px; border:2px solid #d3d6da; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; text-transform:uppercase; background:#fff; }
+  .tile.filled { border-color:#878a8c; }
+  .tile.g { background:var(--green); border-color:var(--green); color:#fff; }
+  .tile.y { background:var(--yellow); border-color:var(--yellow); color:#fff; }
+  .tile.x { background:var(--gray); border-color:var(--gray); color:#fff; }
+  .rate { width:150px; font-size:13px; line-height:1.2; padding-left:6px; }
+  .rate b { font-size:16px; }
+  #kb { display:flex; flex-direction:column; gap:6px; align-items:center; margin-top:8px; }
+  .kbrow { display:flex; gap:5px; }
+  .key { min-width:38px; height:52px; border:none; border-radius:4px; background:#d3d6da; font-weight:700; text-transform:uppercase; font-size:15px; }
+  .key.wide { min-width:64px; font-size:12px; }
+  .key.g { background:var(--green); color:#fff; } .key.y { background:var(--yellow); color:#fff; } .key.x { background:var(--gray); color:#fff; }
+  #used { font-size:15px; text-align:center; }
+  #used span { font-family:monospace; font-size:18px; letter-spacing:3px; }
+  #msg { position:fixed; top:70px; background:var(--ink); color:#fff; padding:8px 16px; border-radius:6px; display:none; z-index:9; }
+  table { border-collapse:collapse; margin:auto; }
+  td, th { padding:6px 14px; border-bottom:1px solid #ddd; text-align:center; }
+  .note { font-size:13px; color:#555; }
+</style>
+</head>
+<body>
+<header><h1>WORDLE DUEL</h1></header>
+<div id="msg"></div>
+
+<!-- SETUP -->
+<div class="screen on" id="setup">
+  <div class="card">
+    <label>Word length</label>
+    <div class="choices" id="lenChoices"></div>
+    <label>Mode</label>
+    <div class="choices" id="modeChoices">
+      <button data-m="solo" class="sel">Solo</button>
+      <button data-m="duel">2 players (pass &amp; play)</button>
+    </div>
+    <div id="duelOpts" style="display:none">
+      <label>Players</label>
+      <input type="text" id="p1" value="Player 1"> vs <input type="text" id="p2" value="Player 2">
+      <label>Rounds</label>
+      <div class="choices" id="roundChoices"></div>
+    </div>
+    <p class="note">Each guess gets a 0-4 rating comparing it to the best possible guess at that moment (the guess that leaves the fewest possible answers on average). In 2-player mode both players solve the same word; fewer guesses earn more points, and guess ratings add a bonus.</p>
+    <div style="text-align:center"><button class="go" id="startBtn">Start</button></div>
+  </div>
+</div>
+
+<!-- HANDOFF -->
+<div class="screen" id="handoff">
+  <div class="card" style="text-align:center">
+    <h2 id="handoffTitle"></h2>
+    <p id="handoffText"></p>
+    <button class="go" id="readyBtn">I'm ready</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="game">
+  <div id="scorebar"></div>
+  <div id="status"></div>
+  <div class="main"><div id="board"></div></div>
+  <div id="used"></div>
+  <div id="kb"></div>
+  <button id="nextBtn" class="go" style="display:none">Next</button>
+</div>
+
+<!-- RESULTS -->
+<div class="screen" id="results">
+  <div class="card" style="text-align:center">
+    <h2>Final scores</h2>
+    <div id="finalTable"></div>
+    <p><button class="go" id="againBtn">Play again</button></p>
+  </div>
+</div>
+
+<script src="wordle-words.js"></script>
+<script>
+// ---------- state ----------
+const S = { len:5, mode:"solo", rounds:3, players:[], round:0, turn:0, order:[], secret:"", guesses:[], cur:"", over:false, cands:[], keyState:{}, busy:false };
+const $ = id => document.getElementById(id);
+const maxGuesses = () => S.len + 1;
+
+function choices(el, vals, get, set) {
+  el.innerHTML = "";
+  vals.forEach(v => { const b = document.createElement("button"); b.textContent = v; if (v === get()) b.className = "sel";
+    b.onclick = () => { set(v); [...el.children].forEach(c => c.classList.toggle("sel", c === b)); }; el.appendChild(b); });
+}
+choices($("lenChoices"), [4,5,6,7,8], () => S.len, v => S.len = v);
+choices($("roundChoices"), [1,2,3,5], () => S.rounds, v => S.rounds = v);
+[...$("modeChoices").children].forEach(b => b.onclick = () => {
+  S.mode = b.dataset.m; [...$("modeChoices").children].forEach(c => c.classList.toggle("sel", c === b));
+  $("duelOpts").style.display = S.mode === "duel" ? "block" : "none";
+});
+
+function show(id) { document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+function toast(t) { const m = $("msg"); m.textContent = t; m.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.display = "none", 1600); }
+
+// ---------- feedback math ----------
+// pattern as base-3 code: 2 = green, 1 = yellow, 0 = gray (handles repeated letters properly)
+function pattern(guess, answer) {
+  const n = guess.length, res = new Array(n).fill(0), counts = {};
+  for (let i = 0; i < n; i++) { if (guess[i] === answer[i]) res[i] = 2; else counts[answer[i]] = (counts[answer[i]] || 0) + 1; }
+  for (let i = 0; i < n; i++) if (res[i] === 0 && counts[guess[i]] > 0) { res[i] = 1; counts[guess[i]]--; }
+  return res;
+}
+function code(guess, answer) { const p = pattern(guess, answer); let c = 0; for (const v of p) c = c * 3 + v; return c; }
+// expected number of answers still possible after this guess
+function expectedLeft(guess, cands) {
+  const b = new Map(); for (const a of cands) { const c = code(guess, a); b.set(c, (b.get(c) || 0) + 1); }
+  let s = 0; for (const [c, k] of b) s += k * k; return s / cands.length;
+}
+function bestGuess(cands, valid) {
+  // search candidates plus a sample of other valid words (capped for speed)
+  let pool = cands.length > 350 ? sample(cands, 350) : cands.slice();
+  pool = pool.concat(sample(valid, cands.length > 350 ? 100 : 250));
+  let best = null, bestE = Infinity;
+  for (const g of pool) { const e = expectedLeft(g, cands) - (cands.includes(g) ? 1e-6 : 0); if (e < bestE) { bestE = e; best = g; } }
+  return { word: best, e: bestE };
+}
+function sample(arr, k) { if (arr.length <= k) return arr.slice(); const out = new Set(); while (out.size < k) out.add(arr[Math.floor(Math.random() * arr.length)]); return [...out]; }
+function rating(pct) { return pct >= 90 ? 4 : pct >= 70 ? 3 : pct >= 45 ? 2 : pct >= 20 ? 1 : 0; }
+
+// ---------- game flow ----------
+$("startBtn").onclick = () => {
+  S.players = S.mode === "duel" ? [$("p1").value || "Player 1", $("p2").value || "Player 2"].map(n => ({ name:n, score:0, log:[] }))
+                                 : [{ name:"You", score:0, log:[] }];
+  if (S.mode === "solo") S.rounds = 1;
+  S.round = 0; startRound();
+};
+function startRound() {
+  const list = ANSWERS[S.len];
+  S.secret = list[Math.floor(Math.random() * list.length)];
+  S.order = S.players.map((_, i) => i); if (S.round % 2 === 1) S.order.reverse();
+  S.turn = 0; startTurn();
+}
+function startTurn() {
+  S.guesses = []; S.cur = ""; S.over = false; S.keyState = {}; S.cands = ANSWERS[S.len].slice();
+  if (S.mode === "duel") {
+    const p = S.players[S.order[S.turn]];
+    $("handoffTitle").textContent = `Round ${S.round + 1} of ${S.rounds}: ${p.name}'s turn`;
+    $("handoffText").textContent = S.turn === 0 ? "Other player: look away!" : "Same word as your opponent. No peeking at their board!";
+    show("handoff");
+  } else { show("game"); render(); }
+}
+$("readyBtn").onclick = () => { show("game"); render(); };
+
+function curPlayer() { return S.players[S.order[S.turn]]; }
+
+function render() {
+  $("scorebar").innerHTML = S.mode === "duel" ? S.players.map((p, i) => `<span class="${i === S.order[S.turn] ? "active" : ""}">${p.name}: <b>${p.score}</b></span>`).join("") : "";
+  if (!S.over) $("status").textContent = (S.mode === "duel" ? curPlayer().name + ": " : "") + `guess the ${S.len}-letter word (${maxGuesses() - S.guesses.length} guesses left)`;
+  const b = $("board"); b.innerHTML = "";
+  for (let r = 0; r < maxGuesses(); r++) {
+    const row = document.createElement("div"); row.className = "row";
+    const g = S.guesses[r];
+    const word = g ? g.word : (r === S.guesses.length ? S.cur : "");
+    for (let i = 0; i < S.len; i++) {
+      const t = document.createElement("div"); t.className = "tile"; t.textContent = word[i] || "";
+      if (word[i]) t.classList.add("filled");
+      if (g) t.classList.add(["x", "y", "g"][g.pat[i]]);
+      row.appendChild(t);
+    }
+    const rt = document.createElement("div"); rt.className = "rate";
+    if (g) rt.innerHTML = g.rating == null ? "rating..." : `<b>${g.rating}/4</b> (${g.pct}%)<br>best: ${g.best.toUpperCase()}<br>${g.left} word${g.left === 1 ? "" : "s"} left`;
+    row.appendChild(rt); b.appendChild(row);
+  }
+  renderKB();
+}
+const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+function renderKB() {
+  const kb = $("kb"); kb.innerHTML = "";
+  ROWS.forEach((r, ri) => {
+    const row = document.createElement("div"); row.className = "kbrow";
+    if (ri === 2) row.appendChild(keyBtn("enter", "ENTER", true));
+    for (const ch of r) row.appendChild(keyBtn(ch, ch));
+    if (ri === 2) row.appendChild(keyBtn("back", "⌫", true));
+    kb.appendChild(row);
+  });
+  const used = Object.keys(S.keyState).sort();
+  const grp = s => used.filter(c => S.keyState[c] === s).join("").toUpperCase() || "-";
+  $("used").innerHTML = used.length ? `Letters used: in place <span style="color:var(--green)">${grp("g")}</span> &nbsp; in word <span style="color:#a08f2c">${grp("y")}</span> &nbsp; not in word <span style="color:var(--gray)">${grp("x")}</span>` : "";
+}
+function keyBtn(k, label, wide) {
+  const b = document.createElement("button"); b.className = "key" + (wide ? " wide" : ""); b.textContent = label;
+  if (S.keyState[k]) b.classList.add(S.keyState[k]);
+  b.onclick = () => press(k); return b;
+}
+document.addEventListener("keydown", e => {
+  if (!$("game").classList.contains("on") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Enter") press("enter"); else if (e.key === "Backspace") press("back"); else if (/^[a-zA-Z]$/.test(e.key)) press(e.key.toLowerCase());
+});
+function press(k) {
+  if (S.over || S.busy) return;
+  if (k === "back") S.cur = S.cur.slice(0, -1);
+  else if (k === "enter") return submit();
+  else if (S.cur.length < S.len) S.cur += k;
+  render();
+}
+const validSet = {}; function isValid(w) { if (!validSet[S.len]) validSet[S.len] = new Set([...VALID[S.len], ...ANSWERS[S.len]]); return validSet[S.len].has(w); }
+
+function submit() {
+  const w = S.cur;
+  if (w.length < S.len) return toast("Not enough letters");
+  if (!isValid(w)) return toast("Not in word list");
+  const pat = pattern(w, S.secret);
+  const entry = { word:w, pat, rating:null };
+  S.guesses.push(entry); S.cur = ""; S.busy = true;
+  const rank = { x:0, y:1, g:2 };
+  pat.forEach((v, i) => { const s = ["x", "y", "g"][v], c = w[i]; if (!S.keyState[c] || rank[s] > rank[S.keyState[c]]) S.keyState[c] = s; });
+  render();
+  setTimeout(() => { // rate the guess against the optimal guess for the candidates before it
+    const before = S.cands;
+    const best = bestGuess(before, VALID[S.len]);
+    const mine = expectedLeft(w, before) - (before.includes(w) ? 1e-6 : 0);
+    let pct = Math.round(100 * Math.min(1, best.e / mine));
+    if (w === S.secret) pct = 100;
+    if (mine <= best.e) best.word = w;
+    entry.pct = pct; entry.rating = rating(pct); entry.best = best.word;
+    const c = code(w, S.secret); S.cands = before.filter(a => code(w, a) === c);
+    entry.left = S.cands.length;
+    S.busy = false; afterGuess(entry);
+  }, 20);
+}
+function afterGuess(entry) {
+  const won = entry.word === S.secret, out = S.guesses.length >= maxGuesses();
+  if (won || out) {
+    S.over = true;
+    const p = curPlayer();
+    const speed = won ? (maxGuesses() - S.guesses.length + 1) * 10 : 0;
+    const skill = S.guesses.reduce((s, g) => s + g.rating, 0);
+    const pts = speed + skill; p.score += pts;
+    p.log.push({ round:S.round + 1, guesses:won ? S.guesses.length : "X", speed, skill });
+    $("status").innerHTML = (won ? `Solved in ${S.guesses.length}!` : `Out of guesses. The word was <b>${S.secret.toUpperCase()}</b>.`) +
+      ` +${speed} speed, +${skill} skill = <b>${pts}</b> points`;
+    $("nextBtn").style.display = "inline-block";
+  }
+  render();
+}
+$("nextBtn").onclick = () => {
+  $("nextBtn").style.display = "none";
+  S.turn++;
+  if (S.turn < S.players.length) return startTurn();
+  if (S.mode === "duel") toast("The word was " + S.secret.toUpperCase());
+  S.round++;
+  if (S.round < S.rounds) return startRound();
+  finish();
+};
+function finish() {
+  if (S.mode === "solo") { show("setup"); return; }
+  const rows = S.players.map(p => `<tr><td>${p.name}</td>${p.log.map(l => `<td>R${l.round}: ${l.guesses} guesses, ${l.speed + l.skill} pts</td>`).join("")}<td><b>${p.score}</b></td></tr>`).join("");
+  const [a, b] = S.players;
+  $("finalTable").innerHTML = `<table>${rows}</table><h3>${a.score === b.score ? "It's a tie!" : (a.score > b.score ? a.name : b.name) + " wins!"}</h3>`;
+  show("results");
+}
+$("againBtn").onclick = () => show("setup");
+</script>
+</body>
+</html>
