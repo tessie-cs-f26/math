@@ -110,7 +110,7 @@
   </div>
 </div>
 
-<script src="wordle-words.js"></script>
+<script src="wordle-words.js?v=3"></script>
 <script>
 // ---------- state ----------
 const S = { len:5, mode:"solo", rounds:3, players:[], round:0, turn:0, order:[], secret:"", guesses:[], cur:"", over:false, cands:[], keyState:{}, busy:false };
@@ -257,7 +257,7 @@ function submit() {
   render();
   setTimeout(() => { // rate the guess against the optimal guess for the candidates before it
     const before = S.cands;
-    const best = before.length === ANSWERS[S.len].length ? FIRST[S.len].play : bestGuess(before, VALID[S.len]);
+    const best = before.length === ANSWERS[S.len].length && typeof FIRST !== "undefined" ? FIRST[S.len].play : bestGuess(before, VALID[S.len]);
     const mine = expectedLeft(w, before);
     let pct = Math.round(100 * Math.min(1, best.e / mine));
     if (w === S.secret) pct = 100;
@@ -289,7 +289,7 @@ $("hintBtn").onclick = () => {
   if (!confirm("A hint costs 15 points. Show the best next guess?")) return;
   S.busy = true; $("hintText").textContent = "thinking...";
   setTimeout(() => {
-    const best = S.cands.length === ANSWERS[S.len].length ? FIRST[S.len].play : bestGuess(S.cands, VALID[S.len]);
+    const best = S.cands.length === ANSWERS[S.len].length && typeof FIRST !== "undefined" ? FIRST[S.len].play : bestGuess(S.cands, VALID[S.len]);
     S.hints++; S.busy = false;
     $("hintText").innerHTML = `Best guess right now: <b>${best.word.toUpperCase()}</b> (hints used: ${S.hints})`;
   }, 20);
@@ -326,7 +326,7 @@ function startSolver() {
 }
 function solverStep() {
   const before = S.cands;
-  const g = S.guesses.length === 0 ? FIRST[S.len].solve.word : bestGuess(before, VALID[S.len]).word;
+  const g = S.guesses.length === 0 && typeof FIRST !== "undefined" ? FIRST[S.len].solve.word : bestGuess(before, VALID[S.len]).word;
   const pat = pattern(g, S.secret), c = code(g, S.secret);
   S.cands = before.filter(a => code(g, a) === c);
   S.guesses.push({ word:g, pat, solver:true, before:before.length, left:S.cands.length });
