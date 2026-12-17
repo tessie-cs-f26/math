@@ -66,7 +66,7 @@
       <label>Rounds</label>
       <div class="choices" id="roundChoices"></div>
     </div>
-    <p class="note">Each guess gets a 0-4 rating comparing it to the best possible guess at that moment (the guess that leaves the fewest possible answers on average). In 2-player mode both players solve the same word; fewer guesses earn more points, and guess ratings add a bonus.</p>
+    <p class="note">Each guess gets a 0-4 rating comparing it to the best possible guess at that moment (the guess that leaves the fewest possible answers on average). The best guess stays hidden until the word is done, unless you buy a hint for 15 points. In 2-player mode both players solve the same word; fewer guesses earn more points, and guess ratings add a bonus.</p>
     <div style="text-align:center"><button class="go" id="startBtn">Start</button></div>
   </div>
 </div>
@@ -85,6 +85,7 @@
   <div id="scorebar"></div>
   <div id="status"></div>
   <div class="main"><div id="board"></div></div>
+  <div><button id="hintBtn">Hint (-15 points)</button> <span id="hintText"></span></div>
   <div id="used"></div>
   <div id="kb"></div>
   <button id="nextBtn" class="go" style="display:none">Next</button>
@@ -160,7 +161,7 @@ function startRound() {
   S.turn = 0; startTurn();
 }
 function startTurn() {
-  S.guesses = []; S.cur = ""; S.over = false; S.keyState = {}; S.cands = ANSWERS[S.len].slice();
+  S.guesses = []; S.cur = ""; S.over = false; S.hints = 0; $("hintText").textContent = ""; $("hintBtn").disabled = false; S.keyState = {}; S.cands = ANSWERS[S.len].slice();
   if (S.mode === "duel") {
     const p = S.players[S.order[S.turn]];
     $("handoffTitle").textContent = `Round ${S.round + 1} of ${S.rounds}: ${p.name}'s turn`;
@@ -187,7 +188,7 @@ function render() {
       row.appendChild(t);
     }
     const rt = document.createElement("div"); rt.className = "rate";
-    if (g) rt.innerHTML = g.rating == null ? "rating..." : `<b>${g.rating}/4</b> (${g.pct}%)<br>best: ${g.best.toUpperCase()}<br>${g.left} word${g.left === 1 ? "" : "s"} left`;
+    if (g) rt.innerHTML = g.rating == null ? "rating..." : `<b>${g.rating}/4</b> (${g.pct}%)<br>${S.over ? "best: " + g.best.toUpperCase() + "<br>" : ""}${g.left} word${g.left === 1 ? "" : "s"} left`;
     row.appendChild(rt); b.appendChild(row);
   }
   renderKB();
@@ -254,14 +255,26 @@ function afterGuess(entry) {
     const p = curPlayer();
     const speed = won ? (maxGuesses() - S.guesses.length + 1) * 10 : 0;
     const skill = S.guesses.reduce((s, g) => s + g.rating, 0);
-    const pts = speed + skill; p.score += pts;
-    p.log.push({ round:S.round + 1, guesses:won ? S.guesses.length : "X", speed, skill });
+    const penalty = S.hints * 15;
+    const pts = speed + skill - penalty; p.score += pts;
+    $("hintBtn").disabled = true;
+    p.log.push({ round:S.round + 1, guesses:won ? S.guesses.length : "X", speed, skill, penalty });
     $("status").innerHTML = (won ? `Solved in ${S.guesses.length}!` : `Out of guesses. The word was <b>${S.secret.toUpperCase()}</b>.`) +
-      ` +${speed} speed, +${skill} skill = <b>${pts}</b> points`;
+      ` +${speed} speed, +${skill} skill` + (penalty ? `, -${penalty} hints` : "") + ` = <b>${pts}</b> points`;
     $("nextBtn").style.display = "inline-block";
   }
   render();
 }
+$("hintBtn").onclick = () => {
+  if (S.over || S.busy) return;
+  if (!confirm("A hint costs 15 points. Show the best next guess?")) return;
+  S.busy = true; $("hintText").textContent = "thinking...";
+  setTimeout(() => {
+    const best = bestGuess(S.cands, VALID[S.len]);
+    S.hints++; S.busy = false;
+    $("hintText").innerHTML = `Best guess right now: <b>${best.word.toUpperCase()}</b> (hints used: ${S.hints})`;
+  }, 20);
+};
 $("nextBtn").onclick = () => {
   $("nextBtn").style.display = "none";
   S.turn++;
@@ -273,7 +286,7 @@ $("nextBtn").onclick = () => {
 };
 function finish() {
   if (S.mode === "solo") { show("setup"); return; }
-  const rows = S.players.map(p => `<tr><td>${p.name}</td>${p.log.map(l => `<td>R${l.round}: ${l.guesses} guesses, ${l.speed + l.skill} pts</td>`).join("")}<td><b>${p.score}</b></td></tr>`).join("");
+  const rows = S.players.map(p => `<tr><td>${p.name}</td>${p.log.map(l => `<td>R${l.round}: ${l.guesses} guesses, ${l.speed + l.skill - l.penalty} pts</td>`).join("")}<td><b>${p.score}</b></td></tr>`).join("");
   const [a, b] = S.players;
   $("finalTable").innerHTML = `<table>${rows}</table><h3>${a.score === b.score ? "It's a tie!" : (a.score > b.score ? a.name : b.name) + " wins!"}</h3>`;
   show("results");
