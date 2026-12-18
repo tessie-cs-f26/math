@@ -77,9 +77,10 @@ button:focus-visible{outline:3px solid var(--unit); outline-offset:2px}
 }
 
 .board{display:flex; flex-direction:column; gap:.3rem}
-.row{display:grid; grid-template-columns:1.5fr 1fr; column-gap:.4em; align-items:baseline}
+.row{display:grid; grid-template-columns:1.5fr 1fr; column-gap:.9em; align-items:baseline}
 .row .q{text-align:right; white-space:nowrap}
-.row .a{text-align:left; white-space:nowrap}
+.row .a{text-align:left; white-space:nowrap; border-left:2px solid var(--line); padding-left:.7em}
+.row .a .xl{color:var(--muted); font-weight:500; font-size:.8em; margin-right:.25em}
 .row.done{font-size:1.05rem; color:var(--muted)}
 .row.done.good .a{color:var(--good); font-weight:700}
 .row.done.bad .a s{color:var(--bad)}
@@ -204,8 +205,7 @@ footer p{margin:.25rem 0}
   <details class="rules">
     <summary>Tips</summary>
     <ul>
-      <li>Combine any like terms first (the x-terms together, the plain numbers together).</li>
-      <li>If x is on both sides, move one x-term to the other side first.</li>
+      <li>If x is on both sides, move the x-terms to one side and the plain numbers to the other.</li>
       <li>Undo addition/subtraction before undoing multiplication/division.</li>
       <li>Type a negative answer with the minus key, like −5.</li>
     </ul>
@@ -215,7 +215,7 @@ footer p{margin:.25rem 0}
     <div class="seg"><span class="seg-name" id="modeLbl">Type</span>
       <div class="seg-btns" role="group" aria-labelledby="modeLbl" data-setting="mode">
         <button type="button" data-v="basic" aria-pressed="false">Basic</button>
-        <button type="button" data-v="combine" aria-pressed="false">Combine</button>
+        <button type="button" data-v="combine" aria-pressed="false">Both sides</button>
         <button type="button" data-v="mixed" aria-pressed="true">Mixed</button>
       </div>
     </div>
@@ -290,7 +290,7 @@ function plusOne(text, el){
   setTimeout(function(){ f.remove(); }, 900);
 }
 (function(){
-  // ---------- problem generators: ax + b = c, and combining-like-terms variations ----------
+  // ---------- problem generators: ax + b = c, and ax + b = cx + d (like terms on both sides) ----------
   function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
   function nz(a, b){ var v; do { v = ri(a, b); } while (v === 0); return v; }
   function fmt(n){ return n < 0 ? "−" + (-n) : String(n); }
@@ -330,30 +330,10 @@ function plusOne(text, el){
       if (Math.abs(c) > 80) continue;
       var lhs = shuffleArr([xTerm(a), kTerm(b)]);
       var rhs = [kTerm(c)];
-      var q = joinTerms(lhs) + " = " + joinTerms(rhs);
+      var q = Math.random() < 0.25 ? joinTerms(rhs) + " = " + joinTerms(lhs) : joinTerms(lhs) + " = " + joinTerms(rhs);
       var why = "Subtract " + fmt(b) + " from both sides: " + fmt(a) + "x = " + fmt(c) + " − (" + fmt(b) + ") = " + fmt(c - b) +
         ". Then divide both sides by " + fmt(a) + ": x = " + fmt(c - b) + " ÷ " + fmt(a) + " = " + fmt(x) + ".";
       return { q: q, ans: fmt(x), val: x, key: "basic:" + a + "," + b + "," + c, why: why };
-    }
-  }
-
-  // Shape "combine": ax + b + cx + d = C  (two x-terms, same side)
-  function genCombine(){
-    for (;;){
-      var x = ri(-9, 9);
-      var a = nz(-9, 9), c = nz(-9, 9);
-      var k = a + c;
-      if (k === 0 || Math.abs(k) > 12) continue;
-      var b = nz(-15, 15), d = nz(-15, 15);
-      var sumbd = b + d;
-      var C = k * x + sumbd;
-      if (Math.abs(C) > 90) continue;
-      var lhs = shuffleArr([xTerm(a), kTerm(b), xTerm(c), kTerm(d)]);
-      var rhs = [kTerm(C)];
-      var q = joinTerms(lhs) + " = " + joinTerms(rhs);
-      var why = "Combine the x-terms: " + fmt(a) + "x + (" + fmt(c) + "x) = " + fmt(k) + "x. Combine the numbers: " + fmt(b) + " + (" + fmt(d) + ") = " + fmt(sumbd) +
-        ". That gives " + fmt(k) + "x = " + fmt(C) + " − (" + fmt(sumbd) + ") = " + fmt(C - sumbd) + ", so x = " + fmt(C - sumbd) + " ÷ " + fmt(k) + " = " + fmt(x) + ".";
-      return { q: q, ans: fmt(x), val: x, key: "combine:" + a + "," + b + "," + c + "," + d + "," + C, why: why };
     }
   }
 
@@ -377,7 +357,7 @@ function plusOne(text, el){
     }
   }
 
-  var SHAPES = { basic: [genBasic], combine: [genCombine, genBothSides], mixed: [genBasic, genCombine, genBothSides] };
+  var SHAPES = { basic: [genBasic], combine: [genBothSides], mixed: [genBasic, genBothSides] };
   function makeProblem(){
     var pool = SHAPES[mode] || SHAPES.mixed;
     var gen = pool[Math.floor(Math.random() * pool.length)];
@@ -648,12 +628,12 @@ function plusOne(text, el){
     shown.forEach(function(d, i){
       var isFresh = fresh && i === shown.length - 1;
       var cls = "row done " + (d.ok ? "good" : "bad") + (isFresh ? " fresh" : "");
-      var a = d.ok ? ("x = " + esc(d.given)) : ("x = <s>" + esc(d.given) + "</s><span class=\"fix\">" + d.ans + "</span>");
+      var a = d.ok ? ("<span class=\"xl\">x =</span>" + esc(d.given)) : ("<span class=\"xl\">x =</span><s>" + esc(d.given) + "</s><span class=\"fix\">" + d.ans + "</span>");
       html += "<div class=\"" + cls + "\"><span class=\"q\">" + d.q + "</span><span class=\"a\">" + a + "</span></div>";
     });
     for (var k = shown.length; k < 2; k++) html += "<div class=\"row done\" aria-hidden=\"true\"><span class=\"q\">&nbsp;</span><span class=\"a\"></span></div>";
     var cur = queue[0];
-    html += "<div class=\"row cur\"><span class=\"q\">" + cur.q + "</span><span class=\"a\">x = <span class=\"box\">" + esc(typed) + "</span></span></div>";
+    html += "<div class=\"row cur\"><span class=\"q\">" + cur.q + "</span><span class=\"a\"><span class=\"xl\">x =</span><span class=\"box\">" + esc(typed) + "</span></span></div>";
     html += "<div class=\"row next\"><span class=\"q\">" + queue[1].q + "</span><span class=\"a\"></span></div>";
     html += "<div class=\"row next\"><span class=\"q\">" + queue[2].q + "</span><span class=\"a\"></span></div>";
     els.board.innerHTML = html;
