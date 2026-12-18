@@ -186,9 +186,9 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   var URL = (typeof window.TRIVIA_SCORE_URL === "string") ? window.TRIVIA_SCORE_URL.trim() : "";
   if (!URL) return;
   var GAMES = {"speedcarry.html": ["speedcarry", "both:60"], "speedmult.html": ["speedmult", "both:60"], "units-digit.html": ["unitsdigit", "both:60"], "long-division.html": ["longdiv", "both:60"], "multiplying-fractions.html": ["multfrac", "both:60"],
-    "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"]};
+    "speed-integers.html": ["speed-integers", "all:60"], "speed-fractions.html": ["speed-fractions", "all:60"], "speed-sigfig.html": ["speed-sigfig", "all:60"], "speed-linear-equations.html": ["speed-linear", "mixed:60"]};
   var LOCAL = {"speedcarry.html": ["score", "speedcarry:score:both:60"], "speedmult.html": ["score", "speedmult:score:both:60"], "units-digit.html": ["score", "unitsdigit:score:both:60"], "long-division.html": ["score", "longdiv:score:both:60"], "multiplying-fractions.html": ["score", "multfrac:score:both:60"],
-    "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"]};
+    "speed-integers.html": ["score", "speedintegers:score:60"], "speed-fractions.html": ["score", "speedfractions:score:60"], "speed-sigfig.html": ["score", "speedsigfig:top10:60"], "speed-linear-equations.html": ["score", "speedlinear:score:mixed:60"]};
   // ----- your personal best (saved on this device) to the right of each champ's score; hidden when you are the champ -----
   function pbNorm(n){ return String(n).toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(); }
   function pbMe(){ try { return pbNorm(localStorage.getItem("trivia:name") || ""); } catch(e){ return ""; } }
