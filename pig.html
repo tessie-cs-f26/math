@@ -116,7 +116,7 @@ details.rules p, details.rules li{color:var(--ink)}
   <div class="table">
     <div class="die blank" id="die" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <div class="turninfo">
-      <div class="lbl" id="turnLbl">Your turn</div>
+      <div class="lbl" id="turnLbl"></div>
       <div class="tt"><span id="tt">0</span> <span style="font-size:1rem;font-weight:500;color:var(--muted)">points this turn</span></div>
       <div class="msg" id="msg"></div>
     </div>
@@ -183,7 +183,10 @@ details.rules p, details.rules li{color:var(--ink)}
     if (isComputer(S.turn)) computerTurn();
   }
   function isComputer(p){ return p === 1 && opp !== "friend"; }
-  function nm(p){ return p === 0 ? (opp === "friend" ? "Player 1" : "You") : (opp === "friend" ? "Player 2" : "Computer"); }
+  // the name saved by the other math games (first name + last initial), if there is one
+  function myName(){ try { return (localStorage.getItem("trivia:name") || "").trim().slice(0, 20); } catch(e){ return ""; } }
+  function nm(p){ return p === 0 ? (opp === "friend" ? "Player 1" : (myName() || "You")) : (opp === "friend" ? "Player 2" : "Computer"); }
+  function isYou(p){ return p === 0 && opp !== "friend" && !myName(); }
 
   function setDie(v, shake){
     var d = $("die"), on = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[v] || [];
@@ -204,7 +207,7 @@ details.rules p, details.rules li{color:var(--ink)}
       $("tag" + p).textContent = p === 1 && opp !== "friend" ? opp[0].toUpperCase() + opp.slice(1) : "";
     }
     $("tt").textContent = S.tt;
-    $("turnLbl").textContent = S.over ? "Game over" : (S.turn === 0 && opp !== "friend" ? "Your turn" : nm(S.turn) + "’s turn");
+    $("turnLbl").textContent = S.over ? "Game over" : (isYou(S.turn) ? "Your turn" : nm(S.turn) + "’s turn");
     var human = !S.over && !isComputer(S.turn) && !busy;
     $("rollBtn").disabled = !human;
     $("holdBtn").disabled = !human || S.tt === 0;
@@ -224,7 +227,7 @@ details.rules p, details.rules li{color:var(--ink)}
   function renderRecord(){
     var r = {w:0, l:0};
     try { r = JSON.parse(localStorage.getItem("pig:rec:" + opp)) || r; } catch(e){}
-    $("record").textContent = opp === "friend" ? "" : "Your record against " + opp[0].toUpperCase() + opp.slice(1) + ": " + r.w + " won, " + r.l + " lost (on this device).";
+    $("record").textContent = opp === "friend" ? "" : (isYou(0) ? "Your" : nm(0) + "’s") + " record against " + opp[0].toUpperCase() + opp.slice(1) + ": " + r.w + " won, " + r.l + " lost (on this device).";
   }
   function saveResult(won){
     if (opp === "friend") return;
@@ -262,7 +265,7 @@ details.rules p, details.rules li{color:var(--ink)}
   function hold(){
     if (S.over) return;
     S.score[S.turn] += S.tt;
-    if (S.tt) note(nm(S.turn) + " held with " + S.tt + " and " + (nm(S.turn) === "You" ? "have " : "has ") + S.score[S.turn] + ".");
+    if (S.tt) note(nm(S.turn) + " held with " + S.tt + " and " + (isYou(S.turn) ? "have " : "has ") + S.score[S.turn] + ".");
     S.tt = 0;
     if (S.score[S.turn] >= G){ finish(S.turn); return; }
     endTurn();
@@ -276,7 +279,7 @@ details.rules p, details.rules li{color:var(--ink)}
     S.over = true; busy = false; render();
     var vsComp = opp !== "friend";
     var won = p === 0;
-    $("overTitle").textContent = vsComp ? (won ? "You win! 🐷" : "The computer wins.") : nm(p) + " wins! 🐷";
+    $("overTitle").textContent = vsComp ? (won ? (isYou(0) ? "You win! 🐷" : nm(0) + " wins! 🐷") : "The computer wins.") : nm(p) + " wins! 🐷";
     var t = nm(0) + " " + S.score[0] + ", " + nm(1) + " " + S.score[1] + ". ";
     $("overText").textContent = t;
     $("over").hidden = false;
