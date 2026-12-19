@@ -71,6 +71,8 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 .cats{display:grid; grid-template-columns:repeat(auto-fill, minmax(6.6rem, 1fr)); gap:.6rem; margin:1.2rem 0 1.3rem}
 .cats button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem; aspect-ratio:1 / 1; font:inherit; font-size:.88rem; font-weight:600; line-height:1.2; text-align:center; color:var(--ink); background:var(--field); border:1.5px solid var(--line); border-radius:16px; padding:.5rem; cursor:pointer; touch-action:manipulation; transition:transform .12s, border-color .12s}
 .cats button .ci{font-size:2.3rem; line-height:1}
+.cats button .ci.card{display:flex; flex-direction:column; align-items:center; justify-content:center; width:2rem; height:2.6rem; font-size:1.05rem; font-weight:800; color:#1b1f3b; background:#fff; border:2px solid #c9c4b5; border-radius:6px; box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.cats button .ci.card b{font-size:1.25rem; line-height:1}
 .cats button:hover{border-color:var(--ink); transform:translateY(-2px)}
 .cats button[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:var(--paper)}
 .cats button:focus-visible{outline:3px solid #e9b414; outline-offset:2px}
@@ -357,7 +359,7 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   var names = groups.map(function(g){ return g.name; }).concat(["All"]);
   names.forEach(function(n){
     var b = document.createElement("button"); b.type = "button"; b.dataset.cat = n;
-    var i = document.createElement("span"); i.className = "ci"; i.setAttribute("aria-hidden", "true"); i.textContent = ICONS[n] || "🎯";
+    var i = document.createElement("span"); i.className = "ci"; i.setAttribute("aria-hidden", "true"); if (n === "Declarer play"){ i.className = "ci card"; i.innerHTML = "A<b>♠\uFE0E</b>"; } else i.textContent = ICONS[n] || "🎯";
     var t = document.createElement("span"); t.textContent = n;
     b.appendChild(i); b.appendChild(t); bar.appendChild(b);
   });
