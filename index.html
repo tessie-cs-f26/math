@@ -68,6 +68,13 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
 .namerow input{flex:1; min-width:0; font:inherit; font-size:1rem; padding:.5rem .9rem; border:1.5px solid var(--line, #e2ddcf); border-radius:999px; background:transparent; color:inherit}
 .namerow button{font:inherit; font-weight:700; color:#fff; background:#3a6fd0; border:0; border-radius:999px; padding:.5rem 1.2rem; cursor:pointer}
 .namenote{font-size:.85rem; opacity:.75; margin:.4rem 0 0}
+.cats{display:flex; flex-wrap:wrap; gap:.45rem; margin:1.2rem 0 1.1rem}
+.cats button{font:inherit; font-size:.92rem; font-weight:600; color:var(--ink); background:var(--field); border:1.5px solid var(--line); border-radius:999px; padding:.45rem .95rem; cursor:pointer; touch-action:manipulation}
+.cats button:hover{border-color:var(--ink)}
+.cats button[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:var(--paper)}
+.cats button:focus-visible{outline:3px solid #e9b414; outline-offset:2px}
+.cat-hide{display:none !important}
+.cats-one .section{display:none}
 </style>
 </head>
 <body>
@@ -326,6 +333,37 @@ h1{margin:0; font-size:2.2rem; letter-spacing:-.02em; line-height:1.1}
   }
   document.getElementById("whoSave").addEventListener("click", save);
   who.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); save(); } });
+})();
+</script>
+<script>
+// category buttons: show one category's games at a time (the choice is remembered on this device)
+(function(){
+  var main = document.querySelector("main"), heads = [].slice.call(main.querySelectorAll("h2.section"));
+  if (heads.length < 2) return;
+  var KEY = "landing:cat:" + (location.pathname.replace(/index\.html$/, "") || "/");
+  // each category: its heading plus what follows it (game lists, subheadings) up to the next heading
+  var groups = heads.map(function(h){
+    var els = [h], n = h.nextElementSibling;
+    while (n && !(n.matches("h2.section")) && (n.matches("ul.games") || n.matches("h3.subsection"))){ els.push(n); n = n.nextElementSibling; }
+    return {name: h.textContent.trim(), els: els};
+  });
+  var bar = document.createElement("nav");
+  bar.className = "cats"; bar.setAttribute("aria-label", "Game categories");
+  var names = groups.map(function(g){ return g.name; }).concat(["All"]);
+  names.forEach(function(n){
+    var b = document.createElement("button"); b.type = "button"; b.textContent = n; b.dataset.cat = n; bar.appendChild(b);
+  });
+  heads[0].parentNode.insertBefore(bar, heads[0]);
+  function pick(n){
+    if (names.indexOf(n) < 0) n = names[0];
+    groups.forEach(function(g){ g.els.forEach(function(e){ e.classList.toggle("cat-hide", n !== "All" && g.name !== n); }); });
+    main.classList.toggle("cats-one", n !== "All");
+    [].forEach.call(bar.children, function(b){ b.setAttribute("aria-pressed", b.dataset.cat === n ? "true" : "false"); });
+    try { localStorage.setItem(KEY, n); } catch(e){}
+  }
+  bar.addEventListener("click", function(e){ var b = e.target.closest("button"); if (b) pick(b.dataset.cat); });
+  var saved = ""; try { saved = localStorage.getItem(KEY) || ""; } catch(e){}
+  pick(saved);
 })();
 </script>
 </body>
