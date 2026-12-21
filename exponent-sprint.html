@@ -244,12 +244,12 @@ footer p{margin:.25rem 0}
       </div>
       <p class="clean" id="cleanLine" hidden>No misses this round.</p>
       <div class="actions"><button type="button" class="primary" id="againBtn">Play again</button><a class="home-link" href="./" data-home>All math games</a></div>
-      <p class="hint">or press <span class="kbd">Space</span>. Press <span class="kbd">X</span> to reset.</p>
+      <p class="hint">or press <span class="kbd">Space</span>. Press <span class="kbd">Esc</span> to reset.</p>
     </section>
   </main>
 
   <footer>
-    <p>Click or tap a choice, or press <span class="kbd">1</span>–<span class="kbd">4</span> (or <span class="kbd">A</span>–<span class="kbd">D</span>). <span class="kbd">X</span> resets.</p>
+    <p>Click or tap a choice, or press <span class="kbd">1</span>–<span class="kbd">4</span> (or <span class="kbd">A</span>–<span class="kbd">D</span>). <span class="kbd">Esc</span> resets.</p>
     <p><strong>Basic:</strong> whole-number bases and positive exponents. <strong>Mixed:</strong> adds negative exponents, fraction bases, and negative bases. <strong>Variables:</strong> simplify expressions like (8<i>x</i><span class="ex">6</span>)<span class="ex">2/3</span>, products, quotients, powers of powers, and radicals. <strong>All:</strong> Mixed and Variables together.</p>
   </footer>
 </div>
@@ -798,7 +798,7 @@ var VarGen = (function(){
       var idx = "1234".indexOf(k);
       if (idx < 0) idx = "abcd".indexOf(k.toLowerCase());
       if (k.length === 1 && idx >= 0) { e.preventDefault(); choose(idx); }
-      else if (k === "x" || k === "X" || k === "Escape") { e.preventDefault(); reset(); }
+      else if (k === "Escape") { e.preventDefault(); reset(); }
       else if (k === " " || k === "Enter") { e.preventDefault(); }
       return;
     }
@@ -806,7 +806,7 @@ var VarGen = (function(){
       e.preventDefault();
       if (state === "over" && performance.now() - overAt < 800) return;
       start();
-    } else if (k === "x" || k === "X" || k === "Escape") {
+    } else if (k === "Escape") {
       e.preventDefault(); reset();
     }
   });

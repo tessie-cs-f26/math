@@ -255,7 +255,7 @@ footer p{margin:.25rem 0}
       </div>
       <p class="clean" id="cleanLine" hidden>No misses this round.</p>
       <div class="actions"><button type="button" class="primary" id="againBtn">Play again</button><a class="home-link" href="./" data-home>All math games</a></div>
-      <p class="hint">or press <span class="kbd">Space</span>. Press <span class="kbd">X</span> to reset.</p>
+      <p class="hint">or press <span class="kbd">Space</span>. Press <span class="kbd">Esc</span> to reset.</p>
     </section>
   </main>
 
@@ -267,7 +267,7 @@ footer p{margin:.25rem 0}
   </div>
 
   <footer>
-    <p>Type the number of significant figures and press <span class="kbd">Enter</span>. In timed rounds, each right answer is +1 point and each miss is −1. <span class="kbd">X</span> resets.</p>
+    <p>Type the number of significant figures and press <span class="kbd">Enter</span>. In timed rounds, each right answer is +1 point and each miss is −1. <span class="kbd">Esc</span> resets.</p>
   </footer>
 </div>
 
@@ -680,7 +680,7 @@ function plusOne(text, el){
       if (/^[0-9]$/.test(k)) { e.preventDefault(); digit(k); }
       else if (k === "Backspace") { e.preventDefault(); back(); }
       else if (k === "Enter") { e.preventDefault(); submit(); }
-      else if (k === "x" || k === "X" || k === "Escape") { e.preventDefault(); reset(); }
+      else if (k === "Escape") { e.preventDefault(); reset(); }
       else if (k === " ") { e.preventDefault(); }
       return;
     }
@@ -688,7 +688,7 @@ function plusOne(text, el){
       e.preventDefault();
       if (state === "over" && performance.now() - overAt < 800) return;
       start();
-    } else if (k === "x" || k === "X" || k === "Escape") {
+    } else if (k === "Escape") {
       e.preventDefault(); reset();
     }
   });
