@@ -180,6 +180,10 @@ footer p{margin:.25rem 0}
 .plus1{position:absolute; font-size:1.6rem; font-weight:700; line-height:1; color:var(--good, #1f8456); pointer-events:none; white-space:nowrap; animation:plusUp .9s ease-out forwards}
 @keyframes plusUp{0%{opacity:0; transform:translateY(.4rem) scale(.8)} 20%{opacity:1; transform:translateY(0) scale(1.15)} 100%{opacity:0; transform:translateY(-1.6rem) scale(1)}}
 @media (prefers-reduced-motion: reduce){ .plus1{animation:none} }
+.vmeter{width:12rem; max-width:80%; height:.45rem; margin:.2rem auto 0; border-radius:999px; background:var(--line); overflow:hidden}
+.vmeter i{display:block; height:100%; width:0; background:var(--good)}
+.vmsg{margin:.35rem 0 .3rem; min-height:1.4em; text-align:center; color:var(--muted); font-size:.95rem}
+.vmsg b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -211,7 +215,15 @@ footer p{margin:.25rem 0}
         <button type="button" data-v="60" aria-pressed="true">60 s</button>
       </div>
     </div>
+    <div class="seg"><span class="seg-name" id="voiceLbl">🎤 Voice</span>
+      <div class="seg-btns" role="group" aria-labelledby="voiceLbl" id="voiceSeg">
+        <button type="button" data-voice="off" aria-pressed="true">Off</button>
+        <button type="button" data-voice="on" aria-pressed="false">On</button>
+      </div>
+    </div>
   </div>
+
+  <div class="voice" id="voiceBox" hidden><div class="vmeter" id="voiceMeter" hidden><i id="voiceBar"></i></div><p class="vmsg" id="voiceMsg" role="status"></p></div>
 
   <div class="stats">
     <div class="stat"><span class="big" id="time">60</span><span class="lbl" id="tlbl">seconds left</span></div>
@@ -260,6 +272,7 @@ footer p{margin:.25rem 0}
 </div>
 
 <script src="scores-config.js"></script>
+<script src="voice-numbers.js?v=1"></script>
 <script>
 // a "+1" that floats up beside the score when an answer is right
 function plusOne(text, el){
@@ -313,8 +326,12 @@ function plusOne(text, el){
   }
 
   var QN = 10, startedAt = 0;
-  function lbKey(){ return "speedmult:score:" + mode + ":" + dur; }
-  function lbLabel(){ return MODE_NAMES[mode] + ", " + DUR_NAMES[dur]; }
+  function lbKey(){ return "speedmult:score:" + settingKey(); }
+  // rounds answered only by voice have their own class board and personal bests
+  var mic = null, micBusy = false, usedKeys = false, spokeAt = 0;
+  function byVoice(){ return !!mic && !usedKeys; }
+  function settingKey(){ return (byVoice() ? "voice-" : "") + mode + ":" + dur; }
+  function lbLabel(){ return MODE_NAMES[mode] + ", " + DUR_NAMES[dur] + (byVoice() ? ", by voice" : ""); }
   function score(){ return dur ? 2 * correct - attempted : correct; }
   function fmtScore(n){ return n < 0 ? "−" + (-n) : String(n); }
   function tally(){ return correct + " right · " + (attempted - correct) + " wrong"; }
@@ -333,7 +350,7 @@ function plusOne(text, el){
   function startBoard(){
     var box = document.getElementById("cbStart");
     if (!box) return;
-    var setting = mode + ":" + dur;
+    var setting = settingKey();
     if (!SCORE_URL || /:0$/.test(setting)){ box.hidden = true; return; }
     var my = ++startReq, race = /^time-/.test(setting), me = "";
     try { me = (localStorage.getItem("trivia:name") || "").toLowerCase().replace(/\s+/g, " ").trim(); } catch(e){}
@@ -422,7 +439,7 @@ function plusOne(text, el){
     var box = els.classBoard;
     if (!SCORE_URL || !dur){ box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
-    var setting = mode + ":" + dur, round = {score: score(), right: correct, wrong: attempted - correct}, posted = false;
+    var setting = settingKey(), round = {score: score(), right: correct, wrong: attempted - correct}, posted = false;
     box.innerHTML = "<h3>Class top 5 · " + lbEsc(lbLabel()) + "</h3>" +
       (round.score > 0 ? "<div class=\"save-row\"><input id=\"cbName\" type=\"text\" maxlength=\"15\" autocomplete=\"off\" placeholder=\"First name + last initial\"><button type=\"button\" class=\"primary small\" id=\"cbPost\">Post score</button></div>" +
         "<p class=\"cb-note\">Anyone with the game link can see names on this list.</p>" : "") +
@@ -506,7 +523,8 @@ function plusOne(text, el){
     els.play.hidden = which !== "play";
     els.over.hidden = which !== "over";
     els.pad.classList.toggle("on", which === "play");
-    document.querySelectorAll(".seg-btns button").forEach(function(b){ b.disabled = which === "play"; });
+    document.querySelectorAll(".seg-btns:not(#voiceSeg) button").forEach(function(b){ b.disabled = which === "play"; });
+    paintVoice();
   }
 
   function setTimeDisplay(ms){
@@ -525,7 +543,7 @@ function plusOne(text, el){
 
   function reset(){
     cancelAnimationFrame(raf);
-    state = "ready"; deck = []; queue = []; done = []; typed = "";
+    state = "ready"; deck = []; queue = []; done = []; typed = ""; usedKeys = false;
     correct = 0; attempted = 0; misses = new Map();
     updateScore(); setTimeDisplay(dur * 1000); show("ready"); renderLB(els.lbReady, -1);
   }
@@ -535,12 +553,14 @@ function plusOne(text, el){
     for (var i = 0; i < 3; i++) queue.push(draw());
     state = "playing";
     startedAt = performance.now(); endAt = startedAt + dur * 1000;
-    show("play"); render(false);
+    show("play"); render(false); if (mic) vmsg("Say each answer. There’s no need to press Enter.");
     if (dur) raf = requestAnimationFrame(tick);
   }
 
   function tick(now){
     var left = endAt - now;
+    // an answer you had started saying before time ran out still counts
+    if (left <= 0 && left > -1800 && mic && mic.busy() && spokeAt < endAt){ setTimeDisplay(0); raf = requestAnimationFrame(tick); return; }
     if (left <= 0) { setTimeDisplay(0); finish(); return; }
     setTimeDisplay(left);
     raf = requestAnimationFrame(tick);
@@ -585,6 +605,7 @@ function plusOne(text, el){
 
   function digit(d){
     if (state !== "playing") return;
+    usedKeys = true;
     if (typed.length >= 3) return;
     typed += d;
     render(false);
@@ -609,8 +630,41 @@ function plusOne(text, el){
     show("over");
   }
 
+  // ----- answers by voice -----
+  function vmsg(h){ $("voiceMsg").innerHTML = h; $("voiceBox").hidden = !h && !mic; }
+  function paintVoice(){
+    document.querySelectorAll("#voiceSeg button").forEach(function(b){
+      var on = b.getAttribute("data-voice") === "on"; b.setAttribute("aria-pressed", on === !!mic ? "true" : "false");
+      b.disabled = micBusy || (state === "playing" && on && !mic);  // it can be switched off at any time, and on between rounds
+    });
+    $("voiceMeter").hidden = !mic;
+  }
+  function spoken(w){
+    if (state !== "playing"){ vmsg(w.value == null ? "Heard something, but not a number. Try again." : "Heard <b>" + w.value + "</b>. It’s working. Press Start when you’re ready."); return; }
+    if (w.at < startedAt || (dur && w.at > endAt)) return;
+    if (w.value == null){ vmsg("Didn’t catch that. Say it again."); return; }
+    vmsg("Heard <b>" + w.value + "</b>."); typed = String(w.value); submit();
+  }
+  function voiceOff(txt){ if (mic){ if (state === "playing") usedKeys = true; mic.stop(); mic = null; } micBusy = false; paintVoice(); vmsg(txt || ""); if (state === "ready") renderLB(els.lbReady, -1); }
+  $("voiceSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b || b.disabled) return; b.blur();
+    if (b.getAttribute("data-voice") === "off"){ if (mic) voiceOff(); return; }
+    if (mic || micBusy) return;
+    if (!window.VoiceNumbers){ vmsg("Voice isn’t available here."); return; }
+    micBusy = true; paintVoice(); vmsg("Allow the microphone if your browser asks…");
+    VoiceNumbers.open({max: 100, expect: function(){ return state === "playing" && queue.length ? queue[0].ans : null; }, onWord: spoken,
+      onMic: function(){ vmsg("Loading voice. The first time takes a while (about 30 MB)…"); }, onStart: function(at){ spokeAt = at; },
+      onLevel: function(l){ $("voiceBar").style.width = Math.min(100, Math.max(0, 120 + 28 * Math.log10(l + 1e-6))) + "%"; }}).then(function(m){
+      micBusy = false; mic = m; paintVoice(); vmsg("Say a number, like “fifty-six”, to test it."); if (state === "ready") renderLB(els.lbReady, -1);
+    }, function(e){
+      micBusy = false; paintVoice();
+      vmsg(e && e.name === "NotAllowedError" ? "The microphone is blocked. Allow it for this site in your browser, then try again." : e && e.name === "NotFoundError" ? "No microphone was found." : "Voice couldn’t start. Check your connection and try again, or use Chrome, Edge or Safari.");
+    });
+  });
+  window.addEventListener("pagehide", function(){ if (mic) voiceOff(); });
+
   // Settings
-  document.querySelectorAll(".seg-btns").forEach(function(group){
+  document.querySelectorAll(".seg-btns:not(#voiceSeg)").forEach(function(group){
     group.addEventListener("click", function(e){
       var btn = e.target.closest("button"); if (!btn || btn.disabled) return;
       var setting = group.getAttribute("data-setting");
