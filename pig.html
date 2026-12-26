@@ -191,7 +191,7 @@ details.rules p, details.rules li{color:var(--ink)}
     $("over").hidden = true; $("log").innerHTML = "";
     setDie(0); say("");
     render();
-    note((S.turn === 0 ? nm(0) : nm(1)) + " goes first.");
+    note(nm(S.turn) + (isYou(S.turn) ? " go first." : " goes first."));
     if (isComputer(S.turn)) computerTurn();
   }
   function isComputer(p){ return p === 1 && opp !== "friend"; }
@@ -260,49 +260,36 @@ details.rules p, details.rules li{color:var(--ink)}
     if (bestRoll(i, j, k) === roll) S.matches++;
   }
 
-  // ----- a pig's oink for a 1: two quick nasal grunts, made here with Web Audio (no sound file) -----
-  var actx = null, muted = false;
+  // ----- a real pig's oink for a 1 -----
+  // pig-oink.mp3: CC0 (public domain), from github.com/DJWoodZ/Animal-Sounds, made from a recording by JarredGibb (freesound.org 233182)
+  var actx = null, oinkBuf = null, playing = null, muted = false;
   try { muted = localStorage.getItem("pig:muted") === "1"; } catch(e){}
-  function oink(){
-    if (muted) return;
+  // phones only allow sound after a tap, so get it ready on the first tap or key
+  function readySound(){
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === "suspended") actx.resume();
-      grunt(actx.currentTime + 0.02, 0.17, 190, 330, 1);              // "oi"
-      grunt(actx.currentTime + 0.21, 0.24, 300, 150, 0.85);           // "ink"
+      if (!actx){
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        fetch("pig-oink.mp3").then(function(r){ return r.arrayBuffer(); }).then(function(d){
+          actx.decodeAudioData(d, function(buf){ oinkBuf = buf; }, function(){});
+        }).catch(function(){});
+      }
+      if (actx.state !== "running") actx.resume();
     } catch(e){}
   }
-  function grunt(t, len, f0, f1, vol){
-    var out = actx.createGain(), rough = actx.createGain(), i;
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(1.2 * vol, t + 0.025);
-    out.gain.setValueAtTime(1.2 * vol, t + len * 0.55);
-    out.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    // the snorty flutter: volume wobbling about 38 times a second
-    var lfo = actx.createOscillator(), depth = actx.createGain();
-    lfo.type = "square"; lfo.frequency.value = 38; depth.gain.value = 0.35; rough.gain.value = 0.6;
-    lfo.connect(depth); depth.connect(rough.gain);
-    // a buzzy voice that slides in pitch, plus a little breath noise
-    var v = actx.createOscillator(); v.type = "sawtooth";
-    v.frequency.setValueAtTime(f0, t); v.frequency.exponentialRampToValueAtTime(f1, t + len * 0.8);
-    var n = Math.ceil(actx.sampleRate * len), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
-    for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    var air = actx.createBufferSource(), airGain = actx.createGain(); air.buffer = buf; airGain.gain.value = 0.35;
-    air.connect(airGain);
-    // through the nose: two narrow bands
-    [[700, 4, 1], [1500, 6, 0.6]].forEach(function(b){
-      var f = actx.createBiquadFilter(), g = actx.createGain();
-      f.type = "bandpass"; f.frequency.value = b[0]; f.Q.value = b[1]; g.gain.value = b[2];
-      v.connect(f); airGain.connect(f); f.connect(g); g.connect(rough);
-    });
-    rough.connect(out); out.connect(actx.destination);
-    [v, lfo, air].forEach(function(s){ s.start(t); s.stop(t + len + 0.02); });
+  ["pointerdown", "touchend", "click", "keydown"].forEach(function(ev){ document.addEventListener(ev, readySound, true); });
+  function oink(){
+    if (muted || !actx) return;
+    if (!oinkBuf){ setTimeout(function(){ if (oinkBuf) oink(); }, 400); return; } // still loading (a 1 on the very first roll)
+    try {
+      if (playing) playing.stop();
+      playing = actx.createBufferSource(); playing.buffer = oinkBuf; playing.connect(actx.destination); playing.start();
+    } catch(e){}
   }
   (function(){
     var b = document.createElement("button");
     b.type = "button"; b.className = "mute"; b.id = "muteBtn";
     function show(){ b.textContent = muted ? "🔇" : "🔊"; b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); b.setAttribute("aria-pressed", String(muted)); b.title = b.getAttribute("aria-label"); }
-    b.addEventListener("click", function(){ muted = !muted; try { localStorage.setItem("pig:muted", muted ? "1" : "0"); } catch(e){} show(); b.blur(); });
+    b.addEventListener("click", function(){ muted = !muted; if (muted && playing){ try { playing.stop(); } catch(e){} } try { localStorage.setItem("pig:muted", muted ? "1" : "0"); } catch(e){} show(); b.blur(); });
     show(); document.body.appendChild(b);
   })();
   function roll(){
